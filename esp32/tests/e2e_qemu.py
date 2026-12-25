@@ -1,4 +1,4 @@
-"""End-to-end PiKM test, using actual S3 machine code, TLS, NVS and UART."""
+"""End-to-end ESPKM test, using actual S3 machine code, TLS, NVS and UART."""
 
 from __future__ import annotations
 
@@ -18,11 +18,12 @@ from contextlib import closing
 from pathlib import Path
 
 import cbor2
-from authenticator import ORIGIN, RP, Phone, dec, enc, pi_hid
+from authenticator import ORIGIN, RP, Phone, dec, enc
+from hid_reference import expected_hid
 from qemu_machine import ROOT, Machine
 from tools.provision import RUNTIME_OFFSET, RUNTIME_SIZE
 
-PASSWORD = b"PiKM-S3! A0|~?#9"
+PASSWORD = b"ESPKM-S3! A0|~?#9"
 CLICK = {"x": 0.5, "y": 0.75}
 OK = {"ok": True}
 
@@ -91,7 +92,8 @@ class Client:
         opts = self.request("/api/enroll/options", {"bootstrap_token": self.vm.bootstrap})[
             "options"
         ]
-        assert opts["rp"]["id"] == RP and dec(opts["user"]["id"]) == b"pikm"
+        assert opts["rp"] == {"id": RP, "name": "ESPKM"}
+        assert opts["user"] == {"id": enc(b"espkm"), "name": "espkm", "displayName": "ESPKM"}
         assert opts["authenticatorSelection"]["userVerification"] == "required"
         assert opts["attestation"] == "none"
         assert opts["pubKeyCredParams"] == [{"type": "public-key", "alg": -7}]
@@ -156,7 +158,7 @@ def enrollment(vm: Machine, phone: Phone):
     with vm, closing(Client(vm)) as web, closing(Client(vm, True)) as agent:
         print("PASS XIAO ESP32S3 with 8 MiB octal PSRAM, active-low GPIO21 and no RF switch")
         print(
-            next(line.split("PiKM ready ")[1] for line in vm.lines if "PiKM ready " in line),
+            next(line.split("ESPKM ready ")[1] for line in vm.lines if "ESPKM ready " in line),
             "free bytes at mock startup",
         )
         assert web.request("/") == (ROOT / "main/static/index.html").read_bytes()
@@ -230,7 +232,7 @@ def enrollment(vm: Machine, phone: Phone):
         agent.close()
         for port in (vm.human_port, vm.agent_port):
             with socket.create_connection(("127.0.0.1", port), timeout=3) as plain:
-                plain.sendall(b"GET / HTTP/1.1\r\nHost: pikm.test\r\n\r\n")
+                plain.sendall(b"GET / HTTP/1.1\r\nHost: espkm.test\r\n\r\n")
                 try:
                     assert not plain.recv(128).startswith(b"HTTP/")
                 except ConnectionResetError:
@@ -275,8 +277,13 @@ def unlock_guard(vm, phone):
                     "Mac lock state is unknown - confirm FileVault/login-screen override to unlock."
                 )
         assert not vm.frames
+        response = payload["credential"]["response"]
+        response["userHandle"] = enc(b"another-user")
+        web.request("/api/unlock", payload | override, 401)
+        assert not vm.frames
+        response["userHandle"] = enc(b"espkm")
         assert web.request("/api/unlock", payload | override) == OK
-        expected = pi_hid("wake")[0] + pi_hid("type_text", PASSWORD.decode())[0]
+        expected = expected_hid("wake")[0] + expected_hid("type_text", PASSWORD.decode())[0]
         assert frames(vm, "keyboard") == expected
         opts = web.request("/api/assert/options", {"action": "unlock"} | override)
         payload["credential"] = phone.get(opts["options"]["challenge"])
@@ -289,7 +296,7 @@ def unlock_guard(vm, phone):
             assert vm.wake.wait(5)
             assert agent.request("/state", {"state": "unlocked"}, auth=bearer) == OK
             assert "already unlocked" in future.result()["detail"]
-        expected += pi_hid("wake")[0]
+        expected += expected_hid("wake")[0]
         assert frames(vm, "keyboard") == expected
         for path, body in routes:
             for extra in ({}, override):
@@ -299,7 +306,7 @@ def unlock_guard(vm, phone):
         assert frames(vm, "keyboard") == expected
         lock = phone.get(web.options("lock")["challenge"])
         assert web.request("/api/lock", {"credential": lock}) == OK
-        assert frames(vm, "keyboard") == expected + pi_hid("lock")[0]
+        assert frames(vm, "keyboard") == expected + expected_hid("lock")[0]
         assert agent.request("/click", CLICK, auth=bearer) == OK
         print("PASS unknown override, strict booleans, wake race, unlocked guard and lock")
 
@@ -424,7 +431,7 @@ def unlock_and_click(vm, phone, old, stress=False):
             }
             assert not future.done()
             assert future.result(timeout=15) == OK
-        expected = pi_hid("wake")[0] + pi_hid("type_text", PASSWORD.decode())[0]
+        expected = expected_hid("wake")[0] + expected_hid("type_text", PASSWORD.decode())[0]
         assert frames(vm, "keyboard") == expected and not frames(vm, "pointer")
         web.request("/api/unlock", payload, 401)
         assert frames(vm, "keyboard") == expected
@@ -435,7 +442,7 @@ def unlock_and_click(vm, phone, old, stress=False):
         lock = phone.get(web.options("lock")["challenge"])
         web.request("/api/unlock", key | {"credential": lock}, 401)
         assert web.request("/api/lock", {"credential": lock}) == OK
-        expected += pi_hid("lock")[0]
+        expected += expected_hid("lock")[0]
         assert frames(vm, "keyboard") == expected
         pointer = []
         for x, y, button, twice in [
@@ -450,7 +457,7 @@ def unlock_and_click(vm, phone, old, stress=False):
             if button == "middle":
                 pointer += [struct.pack("<BHHb", b, 32767, 0, 0) for b in (0, 4, 0)]
             else:
-                pointer += pi_hid("click", x, y, button, twice)[0]
+                pointer += expected_hid("click", x, y, button, twice)[0]
             assert frames(vm, "pointer") == pointer
         assert frames(vm, "keyboard") == expected
         print(
@@ -488,7 +495,7 @@ def app_and_warm_reset(vm, phone):
                 )
                 assert (
                     frames(vm, "keyboard")
-                    == pi_hid("wake")[0] + pi_hid("type_text", PASSWORD.decode())[0]
+                    == expected_hid("wake")[0] + expected_hid("type_text", PASSWORD.decode())[0]
                 )
                 print(f"PASS {stage} preserved agent authorization and encrypted unlock")
 
@@ -499,7 +506,11 @@ def long_unlock(vm, web, phone, text):
     signed = phone.get(web.options()["challenge"], count=8)
     payload = {"credential": signed, "key_b64": enc(phone.vault_key)}
     bearer = f"Bearer {vm.agent}"
-    expected = pi_hid("lock")[0] + pi_hid("wake")[0] + pi_hid("type_text", text.decode())[0]
+    expected = (
+        expected_hid("lock")[0]
+        + expected_hid("wake")[0]
+        + expected_hid("type_text", text.decode())[0]
+    )
     with closing(Client(vm, True)) as agent, concurrent.futures.ThreadPoolExecutor(1) as pool:
         assert agent.request("/health") == {"hid_ready": True}
         future = pool.submit(web.request, "/api/unlock", payload)
@@ -564,7 +575,7 @@ def rotation(vm, first, previous_runtime, stress=False):
             web.request("/api/lock", {"credential": second.get(challenge, count=count)}, 401)
         assert not vm.frames
         assert web.request("/api/lock", {"credential": second.get(challenge, count=7)}) == OK
-        assert frames(vm, "keyboard") == pi_hid("lock")[0]
+        assert frames(vm, "keyboard") == expected_hid("lock")[0]
         if stress:
             long_unlock(vm, web, second, text)
     print(
@@ -619,7 +630,7 @@ def unprotected_key(vm):
             "ESP_ERROR_CHECK failed: esp_err_t 0x103 (ESP_ERR_INVALID_STATE)" in line
             for line in vm.lines
         ), vm.lines[-10:]
-        assert not any("PiKM ready" in line for line in vm.lines)
+        assert not any("ESPKM ready" in line for line in vm.lines)
     assert vm.efuse.read_bytes()[4] == efuse[4]
     print("PASS unprotected HMAC_UP key blocked startup without auto-programming")
 
@@ -635,7 +646,7 @@ def main():
     args = parser.parse_args()
     if not __debug__:
         parser.error("Python assertions must be enabled")
-    with tempfile.TemporaryDirectory(prefix="pikm-e2e-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="espkm-e2e-") as tmp:
         vm = Machine(Path(tmp), args.build.resolve())
         phone = Phone(backup_eligible=True)
         try:
@@ -651,7 +662,7 @@ def main():
         except Exception:
             print("Last synthetic QEMU messages:", *vm.lines[-16:], sep="\n")
             raise
-    print("PASS PiKM ESP32-S3 QEMU E2E")
+    print("PASS ESPKM ESP32-S3 QEMU E2E")
 
 
 if __name__ == "__main__":

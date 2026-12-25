@@ -10,17 +10,17 @@ usage() {
     cat >&2 <<'USAGE'
 usage: scripts/esp32-gate.sh <p0|p1|p2|p3|p4|all> [--require-measured]
 
-  PIKM_GATE_OUT   evidence directory          (default: $TMPDIR/pikm-gates)
-  PIKM_RP_HOST    optional; if set it must equal firmware.rp_host in the board spec (P0-09)
-  PIKM_PYTHON     host interpreter with jsonschema (default: python3 on PATH)
-  PIKM_IDF_ENV    script that enters ESP-IDF  (default: ~/esp/use-idf.sh)
-  PIKM_P1_CMD     pytest command replacing the default host run (must accept --junitxml)
+  ESPKM_GATE_OUT   evidence directory          (default: $TMPDIR/espkm-gates)
+  ESPKM_RP_HOST    optional; if set it must equal firmware.rp_host in the board spec (P0-09)
+  ESPKM_PYTHON     host interpreter with jsonschema (default: python3 on PATH)
+  ESPKM_IDF_ENV    script that enters ESP-IDF  (default: ~/esp/use-idf.sh)
+  ESPKM_P1_CMD     pytest command replacing the default host run (must accept --junitxml)
                   default: unittest on esp32/tests/test_host.py and test_provision.py
-  PIKM_P3_CMD     pytest command replacing the default QEMU run (must accept --junitxml)
+  ESPKM_P3_CMD     pytest command replacing the default QEMU run (must accept --junitxml)
                   default: esp32/tests/e2e_qemu.py --stress
-  PIKM_P4_VERIFY  optional command that regenerates the case verification before it is read
-  PIKM_P4_VERIFICATION  verification file    (default: case-esp32/verification.json)
-  PIKM_P4_GATES   per-gate file, used instead when present (default: case-esp32/gates.json)
+  ESPKM_P4_VERIFY  optional command that regenerates the case verification before it is read
+  ESPKM_P4_VERIFICATION  verification file    (default: case-esp32/verification.json)
+  ESPKM_P4_GATES   per-gate file, used instead when present (default: case-esp32/gates.json)
 USAGE
     exit 2
 }
@@ -37,20 +37,20 @@ for arg in "$@"; do
 done
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-OUT=${PIKM_GATE_OUT:-${TMPDIR:-/tmp}/pikm-gates}
-IDF_ENV=${PIKM_IDF_ENV:-$HOME/esp/use-idf.sh}
+OUT=${ESPKM_GATE_OUT:-${TMPDIR:-/tmp}/espkm-gates}
+IDF_ENV=${ESPKM_IDF_ENV:-$HOME/esp/use-idf.sh}
 DOC=$ROOT/docs/esp32-pipeline.md
 mkdir -p "$OUT"
 chmod 700 "$OUT"
 OUT=$(cd "$OUT" && pwd -P)
 case $OUT/ in
-    "$ROOT"/*) echo "PIKM_GATE_OUT must be outside the repository" >&2; exit 2 ;;
-    *[[:space:]]*) echo "PIKM_GATE_OUT must not contain whitespace" >&2; exit 2 ;;
+    "$ROOT"/*) echo "ESPKM_GATE_OUT must be outside the repository" >&2; exit 2 ;;
+    *[[:space:]]*) echo "ESPKM_GATE_OUT must not contain whitespace" >&2; exit 2 ;;
 esac
 LIB=$OUT/gatelib.py
 # Resolved before ESP-IDF's environment replaces python3 on PATH.
-HOST_PYTHON=${PIKM_PYTHON:-$(command -v python3)}
-[[ -n $HOST_PYTHON && -x $HOST_PYTHON ]] || { echo "no python3 found (set PIKM_PYTHON)" >&2; exit 2; }
+HOST_PYTHON=${ESPKM_PYTHON:-$(command -v python3)}
+[[ -n $HOST_PYTHON && -x $HOST_PYTHON ]] || { echo "no python3 found (set ESPKM_PYTHON)" >&2; exit 2; }
 RESULTS=$OUT/results.tsv
 
 # ---------------------------------------------------------------- python side
@@ -123,7 +123,7 @@ def p0(root, doc, sdkconfig, rp_host, require_measured, out):
     try:
         import jsonschema
     except ImportError:
-        emit("P0-01", False, "python module jsonschema is not installed (set PIKM_PYTHON to an interpreter that has it)")
+        emit("P0-01", False, "python module jsonschema is not installed (set ESPKM_PYTHON to an interpreter that has it)")
     else:
         errors = sorted(jsonschema.Draft202012Validator(schema).iter_errors(resolved), key=lambda e: [str(p) for p in e.absolute_path])
         emit("P0-01", not errors, "; ".join(f"{'/'.join(map(str, e.absolute_path)) or '(root)'}: {e.message}" for e in errors[:8]))
@@ -144,10 +144,10 @@ def p0(root, doc, sdkconfig, rp_host, require_measured, out):
         emit("P0-03", psram_ok, f"spec {fw.get('psram_mb')} MB {fw.get('psram_mode')}, build SPIRAM={spiram} quad={quad} octal={octal}")
         led = fw.get("led") or {}
         want = led.get("gpio") if led.get("type") == "gpio" else -1
-        led_ok = cfg.get("PIKM_LED_GPIO") == want and want not in (0, 3, 19, 20, 45, 46)
+        led_ok = cfg.get("ESPKM_LED_GPIO") == want and want not in (0, 3, 19, 20, 45, 46)
         if led.get("type") == "gpio":
-            led_ok = led_ok and bool(cfg.get("PIKM_LED_ACTIVE_LOW")) == bool(led.get("active_low"))
-        emit("P0-04", led_ok, f"spec gpio {want}, build PIKM_LED_GPIO={cfg.get('PIKM_LED_GPIO')}")
+            led_ok = led_ok and bool(cfg.get("ESPKM_LED_ACTIVE_LOW")) == bool(led.get("active_low"))
+        emit("P0-04", led_ok, f"spec gpio {want}, build ESPKM_LED_GPIO={cfg.get('ESPKM_LED_GPIO')}")
 
     try:
         end = max(p["offset"] + p["size"] for p in partitions(root / "esp32/partitions.csv"))
@@ -169,7 +169,7 @@ def p0(root, doc, sdkconfig, rp_host, require_measured, out):
     host_ok = (len(labels) >= 2 and host == host.lower() and not labels[-1].isdigit() and labels[-1] != "local"
                and all(re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label) for label in labels))
     if host_ok and rp_host and rp_host != host:
-        emit("P0-09", False, "PIKM_RP_HOST differs from firmware.rp_host in the board spec")
+        emit("P0-09", False, "ESPKM_RP_HOST differs from firmware.rp_host in the board spec")
     else:
         emit("P0-09", host_ok, "firmware.rp_host is a DNS name" if host_ok else "firmware.rp_host is missing or is not a DNS name")
 
@@ -198,9 +198,9 @@ def p0(root, doc, sdkconfig, rp_host, require_measured, out):
     emit("P0-10", not wrong, "; ".join(wrong) if wrong else "xiao-esp32s3, SKU 113991114")
     # A board with no RF switch must leave the switch option at -1; one with a switch must name the same pin.
     switch = antenna.get("select_gpio")
-    built = (cfg or {}).get("PIKM_ANT_SWITCH_GPIO")
+    built = (cfg or {}).get("ESPKM_ANT_SWITCH_GPIO")
     emit("P0-13", built == (switch if switch is not None else -1),
-         f"spec antenna.select_gpio={switch}, build PIKM_ANT_SWITCH_GPIO={built}")
+         f"spec antenna.select_gpio={switch}, build ESPKM_ANT_SWITCH_GPIO={built}")
 
     status = (resolved.get("lock") or {}).get("status")
     pcb = resolved.get("pcb") or {}
@@ -229,7 +229,7 @@ def p0(root, doc, sdkconfig, rp_host, require_measured, out):
 TRUE, FALSE = "true", "false"
 COMMON = [
     ("P2-CFG-01", "IDF_TARGET", "esp32s3"),
-    ("P2-CFG-02", "PIKM_HID_MOCK", FALSE), ("P2-CFG-02", "ETH_USE_OPENETH", FALSE),
+    ("P2-CFG-02", "ESPKM_HID_MOCK", FALSE), ("P2-CFG-02", "ETH_USE_OPENETH", FALSE),
     ("P2-CFG-03", "ESP_CONSOLE_NONE", TRUE), ("P2-CFG-03", "ESP_CONSOLE_SECONDARY_NONE", TRUE),
     ("P2-CFG-04", "ESP_CONSOLE_USB_SERIAL_JTAG", FALSE), ("P2-CFG-04", "ESP_CONSOLE_USB_CDC", FALSE),
     ("P2-CFG-05", "TINYUSB_HID_COUNT", 2),
@@ -253,7 +253,7 @@ SECURE = [
     ("P2-SEC-04", "SECURE_FLASH_UART_BOOTLOADER_ALLOW_ENC", FALSE), ("P2-SEC-04", "SECURE_FLASH_UART_BOOTLOADER_ALLOW_CACHE", FALSE),
     ("P2-SEC-04", "SECURE_INSECURE_ALLOW_DL_MODE", FALSE),
 ]
-QEMU = [("P2-CFG-20", "PIKM_HID_MOCK", TRUE), ("P2-CFG-20", "ETH_USE_OPENETH", TRUE), ("P2-CFG-20", "ESP_CONSOLE_UART_DEFAULT", TRUE)]
+QEMU = [("P2-CFG-20", "ESPKM_HID_MOCK", TRUE), ("P2-CFG-20", "ETH_USE_OPENETH", TRUE), ("P2-CFG-20", "ESP_CONSOLE_UART_DEFAULT", TRUE)]
 
 
 def holds(cfg, key, want):
@@ -307,13 +307,13 @@ def p2_sizes(profile, build, csv_path, size_json, flash_mb):
         emit(f"P2-SIZE-05[{profile}]", False, "partition CSV unreadable")
         return
     apps = [p for p in parts if p["type"] == "app"]
-    app_bin = build / "pikm.bin"
+    app_bin = build / "espkm.bin"
     if apps and app_bin.exists():
         smallest = min(p["size"] for p in apps)
         used = app_bin.stat().st_size
         emit(f"P2-SIZE-01[{profile}]", used <= 0.85 * smallest, f"{used} of {smallest} bytes ({100 * used / smallest:.1f} %)")
     else:
-        emit(f"P2-SIZE-01[{profile}]", False, "pikm.bin or an app partition is missing")
+        emit(f"P2-SIZE-01[{profile}]", False, "espkm.bin or an app partition is missing")
     boot = build / "bootloader/bootloader.bin"
     table_offset = int(cfg.get("PARTITION_TABLE_OFFSET") or 0)
     limit = table_offset - int(cfg.get("BOOTLOADER_OFFSET_IN_FLASH") or 0)  # the S3 bootloader sits at 0x0
@@ -425,7 +425,7 @@ ALIASES = {
         "P1-HID-05": ["test_printable_ascii_enter_wake_lock"], "P1-HID-06": ["test_release_after_failed_press"],
         "P1-HID-08": ["test_pointer_coordinates_ties_buttons_and_timing"],
         "P1-HID-09": ["test_pointer_coordinates_ties_buttons_and_timing"],
-        "P1-CHAL-01": ["test_fixed_action_bound_challenges"], "P1-CHAL-02": ["test_pi_wire_format_and_expiry"],
+        "P1-CHAL-01": ["test_fixed_action_bound_challenges"], "P1-CHAL-02": ["test_wire_format_and_expiry"],
         "P1-CHAL-03": ["test_action_origin_mac_and_replay"], "P1-CHAL-04": ["test_fixed_action_bound_challenges"],
         "P1-CHAL-06": ["test_action_origin_mac_and_replay"],
         "P1-CHAL-07": ["test_issuance_is_stateless_and_verified_saturation_cannot_reopen_nonce"],
@@ -612,24 +612,24 @@ run_p0() {
     if enter_idf; then
         idf_action prod reconfigure || true
     fi
-    lib p0 "$ROOT" "$DOC" "$config" "${PIKM_RP_HOST:-}" "$require_measured" "$OUT/p0"
+    lib p0 "$ROOT" "$DOC" "$config" "${ESPKM_RP_HOST:-}" "$require_measured" "$OUT/p0"
 }
 
 run_p1() {
     echo "Phase 1: host crypto, HID and protocol"
     mkdir -p "$OUT/p1"
-    if (cd "$ROOT" && uv run --extra dev pytest tests -q > "$OUT/p1/pi-reference.log" 2>&1); then
-        one P1-REF PASS "Pi reference suite"
+    if (cd "$ROOT" && /usr/bin/python3 mac/test_state_agent.py > "$OUT/p1/mac-state.log" 2>&1); then
+        one P1-MAC PASS "Mac state agent tests"
     else
-        one P1-REF FAIL "Pi reference suite, see $OUT/p1/pi-reference.log"
+        one P1-MAC FAIL "Mac state agent tests, see $OUT/p1/mac-state.log"
     fi
     : > "$OUT/p1/host.log"
     rm -f "$OUT/p1/junit.xml"
-    if [[ -n ${PIKM_P1_CMD:-} ]]; then
-        (cd "$ROOT" && $PIKM_P1_CMD --junitxml "$OUT/p1/junit.xml" > "$OUT/p1/host.log" 2>&1) \
+    if [[ -n ${ESPKM_P1_CMD:-} ]]; then
+        (cd "$ROOT" && $ESPKM_P1_CMD --junitxml "$OUT/p1/junit.xml" > "$OUT/p1/host.log" 2>&1) \
             || one P1-RUN FAIL "test command exited non-zero, see $OUT/p1/host.log"
     elif enter_idf; then
-        # The firmware track's host tests load esp32/build-host/pikm_host.so, so the library is built there.
+        # The firmware track's host tests load esp32/build-host/espkm_host.so, so the library is built there.
         if cmake -S "$ROOT/esp32/tests" -B "$ROOT/esp32/build-host" > "$OUT/p1/host-build.log" 2>&1 \
             && cmake --build "$ROOT/esp32/build-host" >> "$OUT/p1/host-build.log" 2>&1 \
             && (cd "$ROOT/esp32/tests" && python3 -m unittest -v test_host test_provision > "$OUT/p1/host.log" 2>&1); then
@@ -685,12 +685,12 @@ run_p2() {
         [[ $profile == qemu ]] && continue
 
         # grep reads the file itself: `strings | grep -q` under pipefail reports a match as a failure.
-        if LC_ALL=C grep -aq 'PIKM_HID' "$build/pikm.bin"; then
+        if LC_ALL=C grep -aq 'ESPKM_HID' "$build/espkm.bin"; then
             one "P2-BLD-04[$profile]" FAIL "mock HID sink text is present in the image"
         else
             one "P2-BLD-04[$profile]" PASS
         fi
-        python3 -m esp_idf_size --ng --format json2 "$build/pikm.map" > "$OUT/p2/size-$profile.json" 2> "$OUT/p2/size-$profile.log" || true
+        python3 -m esp_idf_size --ng --format json2 "$build/espkm.map" > "$OUT/p2/size-$profile.json" 2> "$OUT/p2/size-$profile.log" || true
         lib p2_sizes "$profile" "$build" "$ROOT/esp32/partitions.csv" "$OUT/p2/size-$profile.json" "$flash_mb"
         xtensa-esp32s3-elf-nm -u "$build/esp-idf/main/libmain.a" > "$OUT/p2/nm-$profile.txt" 2>/dev/null || true
         lib p2_isolation "$profile" "$OUT/p2/nm-$profile.txt"
@@ -721,9 +721,9 @@ run_p3() {
     mkdir -p "$OUT/p3"
     : > "$OUT/p3/status.tsv"
     rm -f "$OUT/p3/junit.xml"
-    if [[ -n ${PIKM_P3_CMD:-} ]]; then
+    if [[ -n ${ESPKM_P3_CMD:-} ]]; then
         enter_idf || true
-        (cd "$ROOT" && $PIKM_P3_CMD --junitxml "$OUT/p3/junit.xml" > "$OUT/p3/qemu.log" 2>&1) \
+        (cd "$ROOT" && $ESPKM_P3_CMD --junitxml "$OUT/p3/junit.xml" > "$OUT/p3/qemu.log" 2>&1) \
             || one P3-RUN FAIL "test command exited non-zero, see $OUT/p3/qemu.log"
     elif enter_idf; then
         # Always rebuild (incremental): a stale image tests yesterday's firmware.
@@ -745,9 +745,9 @@ run_p4() {
     echo "Phase 4: case CAD"
     mkdir -p "$OUT/p4"
     # The case track's Blender entry points run on a remote host, so this script only reads what
-    # they checked in and ties it to the STL bytes. Set PIKM_P4_VERIFY to regenerate first.
-    if [[ -n ${PIKM_P4_VERIFY:-} ]]; then
-        (cd "$ROOT" && $PIKM_P4_VERIFY > "$OUT/p4/verify.log" 2>&1) || one P4-VERIFY FAIL "verifier exited non-zero, see $OUT/p4/verify.log"
+    # they checked in and ties it to the STL bytes. Set ESPKM_P4_VERIFY to regenerate first.
+    if [[ -n ${ESPKM_P4_VERIFY:-} ]]; then
+        (cd "$ROOT" && $ESPKM_P4_VERIFY > "$OUT/p4/verify.log" 2>&1) || one P4-VERIFY FAIL "verifier exited non-zero, see $OUT/p4/verify.log"
     fi
     if [[ -f $ROOT/case-esp32/test_case.py ]]; then
         if (cd "$ROOT" && "$HOST_PYTHON" case-esp32/test_case.py > "$OUT/p4/test_case.log" 2>&1); then
@@ -756,11 +756,11 @@ run_p4() {
             one P4-SUITE FAIL "see $OUT/p4/test_case.log"
         fi
     fi
-    local gates=${PIKM_P4_GATES:-$ROOT/case-esp32/gates.json}
+    local gates=${ESPKM_P4_GATES:-$ROOT/case-esp32/gates.json}
     if [[ -f $gates ]]; then
         lib gates_json p4 "$gates"
     else
-        lib p4_verification "${PIKM_P4_VERIFICATION:-$ROOT/case-esp32/verification.json}" "$ROOT/case-esp32" "$ROOT/case-esp32/board_spec.json"
+        lib p4_verification "${ESPKM_P4_VERIFICATION:-$ROOT/case-esp32/verification.json}" "$ROOT/case-esp32" "$ROOT/case-esp32/board_spec.json"
     fi
     lib coupon "$ROOT/case-esp32/board_spec.json" "$require_measured"
 }

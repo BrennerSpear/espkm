@@ -74,5 +74,5 @@ static esp_err_t dispatch(httpd_req_t *req)
 esp_err_t agent_start(const pk_tls *tls, const uint8_t token_hash[32])
 {
     memcpy(expected, token_hash, sizeof(expected));
-    return https_listen(tls, CONFIG_PIKM_AGENT_PORT, dispatch);
+    return https_listen(tls, CONFIG_ESPKM_AGENT_PORT, dispatch);
 }

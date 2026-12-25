@@ -1,4 +1,4 @@
-"""Build, verify and optionally photograph the PiKM enclosure. Run with Python or Blender."""
+"""Build, verify and optionally photograph the ESPKM enclosure. Run with Python or Blender."""
 
 import argparse
 import json
@@ -37,7 +37,7 @@ def write_stl(obj, definition, out):
     definition["size_mm"] = [round(max(axis) - min(axis), 5) for axis in zip(*coords)]
     with (out / (obj.name + ".stl")).open("wb") as file:
         file.write(
-            struct.pack("<80sI", ("PiKM | mm | " + obj.name).encode(), len(obj.data.polygons))
+            struct.pack("<80sI", ("ESPKM | mm | " + obj.name).encode(), len(obj.data.polygons))
         )
         for face in obj.data.polygons:
             a, b, c = [coords[i] for i in face.vertices]
@@ -47,7 +47,7 @@ def write_stl(obj, definition, out):
 
 def package(out, data):
     """Reproducible, print-only archive. Do not include reference electronics."""
-    dest = out / f"pikm-{data['preset']}-stl.zip"
+    dest = out / f"espkm-{data['preset']}-stl.zip"
     with ZipFile(dest, "w") as archive:
         for part in data["parts"]:
             source = out / (part["name"] + ".stl")

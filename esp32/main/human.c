@@ -77,8 +77,8 @@ static esp_err_t options(httpd_req_t *req, const char *action)
     if (!buf) return unavailable(req);
     esp_err_t result = ESP_FAIL;
     const char *create =
-        "{\"options\":{\"challenge\":\"%s\",\"rp\":{\"id\":\"%s\",\"name\":\"PiKM\"},"
-        "\"user\":{\"id\":\"cGlrbQ\",\"name\":\"pikm\",\"displayName\":\"PiKM\"},"
+        "{\"options\":{\"challenge\":\"%s\",\"rp\":{\"id\":\"%s\",\"name\":\"ESPKM\"},"
+        "\"user\":{\"id\":\"ZXNwa20\",\"name\":\"espkm\",\"displayName\":\"ESPKM\"},"
         "\"pubKeyCredParams\":[{\"type\":\"public-key\",\"alg\":-7}],\"timeout\":60000,"
         "\"authenticatorSelection\":{\"userVerification\":\"required\",\"residentKey\":\"preferred\"},"
         "\"attestation\":\"none\",\"excludeCredentials\":[";
@@ -187,7 +187,7 @@ static const pk_entry *assertion(const cJSON *credential, const char *action, ce
     const cJSON *r = cJSON_GetObjectItemCaseSensitive(credential, "response");
     const cJSON *handle = cJSON_GetObjectItemCaseSensitive(r, "userHandle");
     if (handle && !cJSON_IsNull(handle) &&
-        (!cJSON_IsString(handle) || strcmp(handle->valuestring, "cGlrbQ"))) return NULL;
+        (!cJSON_IsString(handle) || strcmp(handle->valuestring, "ZXNwa20"))) return NULL;
     uint8_t sig[72];
     size_t n;
     uint32_t count;
@@ -308,9 +308,9 @@ esp_err_t human_start(const pk_tls *tls, const char *host)
             return ESP_ERR_INVALID_ARG;
     }
     strcpy(rp, host);
-    if (CONFIG_PIKM_HUMAN_PORT == 443) snprintf(origin, sizeof(origin), "https://%s", rp);
-    else snprintf(origin, sizeof(origin), "https://%s:%d", rp, CONFIG_PIKM_HUMAN_PORT);
+    if (CONFIG_ESPKM_HUMAN_PORT == 443) snprintf(origin, sizeof(origin), "https://%s", rp);
+    else snprintf(origin, sizeof(origin), "https://%s:%d", rp, CONFIG_ESPKM_HUMAN_PORT);
     // Wi-Fi is running by this point on hardware, providing the RNG entropy source.
     esp_fill_random(challenges.key, sizeof(challenges.key));
-    return https_listen(tls, CONFIG_PIKM_HUMAN_PORT, dispatch);
+    return https_listen(tls, CONFIG_ESPKM_HUMAN_PORT, dispatch);
 }

@@ -1,8 +1,8 @@
-# PiKM on ESP32-S3: Gate-Checked Build and Verification Pipeline
+# ESPKM on ESP32-S3: Gate-Checked Build and Verification Pipeline
 
 This document governs the ESP32-S3 port from pre-hardware work through a 10-minute physical bring-up. Each phase ends in a gate. A gate is a list of checks with an ID, a command or procedure, and a pass criterion that leaves no room for judgement. `scripts/esp32-gate.sh` runs the automatable gates and writes evidence.
 
-It was derived from the Pi Zero 2 W version: every commit from `340ef4f` to `88a0069`, `src/pikm/`, `tests/`, `AGENTS.md`, `README.md` and `case/`. Platform facts were checked against the toolchain installed on this machine (ESP-IDF v5.5.7, Espressif QEMU `esp_develop_9.2.2_20260417`, Blender 5.2.2 LTS) and the vendor documents cited inline.
+It was derived from the Pi Zero 2 W version: every commit from `340ef4f` to `88a0069`, the original Python package, `tests/`, `AGENTS.md`, `README.md` and `case/`. Platform facts were checked against the toolchain installed on this machine (ESP-IDF v5.5.7, Espressif QEMU `esp_develop_9.2.2_20260417`, Blender 5.2.2 LTS) and the vendor documents cited inline.
 
 ## 1. Gate rules
 
@@ -26,7 +26,7 @@ scripts/esp32-gate.sh p4            # case CAD
 scripts/esp32-gate.sh all           # p0..p4 in order; exits non-zero if any check is not green
 ```
 
-Evidence lands in `${PIKM_GATE_OUT:-$TMPDIR/pikm-gates}`, outside the repository. The script builds firmware there too (`build-qemu`, `build-prod`, `build-secure`), so it never disturbs a developer's `esp32/build-*` tree. Each check prints one status:
+Evidence lands in `${ESPKM_GATE_OUT:-$TMPDIR/espkm-gates}`, outside the repository. The script builds firmware there too (`build-qemu`, `build-prod`, `build-secure`), so it never disturbs a developer's `esp32/build-*` tree. Each check prints one status:
 
 | Status | Meaning | Counts as |
 | :-- | :-- | :-- |
@@ -36,29 +36,29 @@ Evidence lands in `${PIKM_GATE_OUT:-$TMPDIR/pikm-gates}`, outside the repository
 | `MAP` | A test in the firmware or case track passes and is mapped to this gate by name, but its assertions have not been audited against the criterion here | Neither. Reported separately |
 | `INFO` | A number recorded for the reader | Not counted |
 
-Rows named `P1-REF`, `P1-SUITE`, `P1-PAGE-JS`, `P3-SUITE` and `P4-SUITE` report whole test suites. A gate is green only when a test carries its ID or the script measures it directly.
+Rows named `P1-MAC`, `P1-SUITE`, `P1-PAGE-JS`, `P3-SUITE` and `P4-SUITE` report whole test suites. A gate is green only when a test carries its ID or the script measures it directly.
 
 ## 2. What the Pi Zero 2 W rounds taught us
 
-Each row is a lesson from the Pi history and the gate that carries it forward.
+The evidence column refers to commits and files in the historical Pi Zero project. The gates apply to this standalone ESPKM checkout.
 
 | # | Lesson from the Pi version | Evidence | Carried by |
 | :-- | :-- | :-- | :-- |
 | L1 | The first design kept a decryption key, a lockout counter and a bounded challenge store on the device. All three were removed: the key moved to the phone (PRF), the lockout was a denial-of-service lever, and the store could be flooded. | `340ef4f` `src/pikey/auth.py`, `vault.py`; replaced in `f443d13` | P1-CHAL, P1-VAULT, P3-E2E-09 |
-| L2 | A challenge is `nonce(16) ‖ expiry_u64_be(8) ‖ HMAC-SHA256(key, body ‖ 0x00 ‖ action ‖ 0x00 ‖ origin)[:16]`. The key lives in RAM for one boot. A nonce is recorded as spent only after the signature verifies, so junk traffic stores nothing. | `src/pikm/passkey.py:44-141` | P1-CHAL-01..07 |
+| L2 | A challenge is `nonce(16) ‖ expiry_u64_be(8) ‖ HMAC-SHA256(key, body ‖ 0x00 ‖ action ‖ 0x00 ‖ origin)[:16]`. The key lives in RAM for one boot. A nonce is recorded as spent only after the signature verifies, so junk traffic stores nothing. | `passkey.py:44-141` | P1-CHAL-01..07 |
 | L3 | Actions are bound into the MAC. A `lock` assertion cannot unlock, and a rejected attempt does not burn the challenge for its real action. | `tests/test_web.py:270-296` | P1-CHAL-04, P3-E2E-06 |
 | L4 | Apple passkeys return `prf.enabled` on `create()` and the PRF output only on `get()`, so enrollment prompts twice on iOS 18+. `clientExtensionResults` is never sent to the device. | `static/index.html:187,294-307` | P1-VAULT-01, P5-S9 |
-| L5 | The sealing key is HKDF-SHA256 over the PRF output (empty salt, info `pikm-vault-v1/aes-256-gcm`), and the credential ID is the AES-GCM AAD, so one passkey cannot open another passkey's ciphertext. | `tests/test_web.py:231-258` | P1-VAULT-01..05 |
-| L6 | Synced passkeys report signature counter 0. The counter rule is "reject only when either value is non-zero and the new one did not grow". | `src/pikm/vault.py:258-264` | P1-WA-09 |
+| L5 | The sealing key is HKDF-SHA256 over the PRF output (empty salt, info `espkm-vault-v1/aes-256-gcm`), and the credential ID is the AES-GCM AAD, so one passkey cannot open another passkey's ciphertext. | `tests/test_web.py:231-258` | P1-VAULT-01..05 |
+| L6 | Synced passkeys report signature counter 0. The counter rule is "reject only when either value is non-zero and the new one did not grow". | `vault.py:258-264` | P1-WA-09 |
 | L7 | The bootstrap token is stored as a hash and spent in the same write that stores the credential. A failed ceremony or a failed write leaves the token usable. | `tests/test_web.py:355-401` | P1-VAULT-06, P3-E2E-03 |
-| L8 | Error bodies are fixed strings. The framework's default 422 echoed the offending input, which could be a token or a key. | `src/pikm/web.py:105-108` | P1-HTTP-03, P3-LOG-01 |
-| L9 | HID typing validates the whole string before the first report, releases keys in a cleanup path with a longer deadline than the press, and never blocks forever on a suspended host. | `src/pikm/hid.py:47-104` | P1-HID-04..07 |
-| L10 | The key table is 95 printable ASCII characters on a US ANSI layout. Usage `0x32` is skipped. macOS opens Keyboard Setup Assistant on first enumeration and the answer must be ANSI (US). | `src/pikm/hid.py:19-30`, `AGENTS.md` step 0 | P1-HID-01, P5-S6, P5-X1 |
+| L8 | Error bodies are fixed strings. The framework's default 422 echoed the offending input, which could be a token or a key. | `web.py:105-108` | P1-HTTP-03, P3-LOG-01 |
+| L9 | HID typing validates the whole string before the first report, releases keys in a cleanup path with a longer deadline than the press, and never blocks forever on a suspended host. | `hid.py:47-104` | P1-HID-04..07 |
+| L10 | The key table is 95 printable ASCII characters on a US ANSI layout. Usage `0x32` is skipped. macOS opens Keyboard Setup Assistant on first enumeration and the answer must be ANSI (US). | `hid.py:19-30`, `AGENTS.md` step 0 | P1-HID-01, P5-S6, P5-X1 |
 | L11 | The mouse changed from a relative boot mouse to an absolute pointer (`0..32767`) so that agents can click a screenshot coordinate. Keyboard and pointer are two interfaces with no report IDs. | `f443d13` `scripts/usb-gadget.sh` | P1-HID-02, P1-HID-08, P5-S5 |
 | L12 | A generic "send key" endpoint and special keys were removed. A passkey may sign exactly two things: unlock and lock. | `6997bef` | P2-ISO-03, P3-E2E-07 |
-| L13 | The click lane yields during an unlock: inhibit is set before the first key report for `max(5.0, 2.0 + 0.06·len)` seconds, typing starts after a 0.15 s settle, and a click in that window gets `423`. On the Pi the two lanes do not share a lock, so a double click (0.22 s) can overlap the wake tap. | `src/pikm/web.py:33-34,202-214` | P1-ARB-01..05, P3-E2E-08 |
+| L13 | The click lane yields during an unlock: inhibit is set before the first key report for `max(5.0, 2.0 + 0.06·len)` seconds, typing starts after a 0.15 s settle, and a click in that window gets `423`. On the Pi the two lanes do not share a lock, so a double click (0.22 s) can overlap the wake tap. | `web.py:33-34,202-214` | P1-ARB-01..05, P3-E2E-08 |
 | L14 | The human and agent lanes were separated by Unix users, device cgroups and import-boundary tests. None of that exists on a microcontroller. | `systemd/*.service`, `tests/test_isolation.py` | P2-ISO-01..04, section 10 |
-| L15 | The agent lane rejects any request that carries an `Origin` header, compares a SHA-256 of the bearer token in constant time, and rate-limits with a bucket of 8 refilled at 4 per second. | `src/pikm/agent.py:39-63,88-96` | P1-AGT-01..06 |
+| L15 | The agent lane rejects any request that carries an `Origin` header, compares a SHA-256 of the bearer token in constant time, and rate-limits with a bucket of 8 refilled at 4 per second. | `agent.py:39-63,88-96` | P1-AGT-01..06 |
 | L16 | Plaintext tokens never cross the agent transcript. The copy command was rewritten after it truncated the existing token to zero bytes on an SSH failure. Reinstalling must not reissue or wipe credentials. | `c936b40` `AGENTS.md` step 5, `install.sh:57-69` | P5-S8, P5-PRE-05, P3-PERSIST-03 |
 | L17 | Renaming the Tailscale host changed the WebAuthn RP ID and invalidated every passkey. | `ef7569d` README gotchas | P0-09, P5-PRE-03 |
 | L18 | Setup failures were physical: the power-only port, a charge-only cable, a locked Mac refusing a new accessory, a config key that looked set but applied to another board (`[cm5]`), and a hang that needed a human to unplug the cable because Apple Silicon cannot cycle VBUS in software. | `ef7569d`, `b41fbac`, `install.sh:12-19` | P5-S1, P5-S5, section 9.4 |
@@ -74,7 +74,7 @@ Each row is a lesson from the Pi history and the gate that carries it forward.
 | TinyUSB device | `espressif/esp_tinyusb` `3.0.1`, with `esp32/dependencies.lock` committed | The v5.5 `tusb_hid` example uses the 2.x API and one interface with report IDs. Do not copy it. |
 | QEMU | `esp_develop_9.2.2_20260417` (`qemu-system-xtensa -machine esp32s3`) | Installed by `idf_tools.py install qemu-xtensa`. Espressif gives no support for the fork and ESP-IDF CI does not test the S3 machine. |
 | Blender | 5.2.2 LTS, `blender -b --factory-startup` | The 3D-Print Toolbox is not bundled since 4.2. Gates use `bmesh` and `BVHTree` directly. |
-| Host Python | 3.12 with `cryptography`, `cbor2`, `pytest`, `jsonschema` | Pi reference suite runs with `uv run --extra dev pytest tests` |
+| Host Python | 3.12 with `cryptography`, `cbor2`, `pytest`, `jsonschema` | Mac state agent tests run with `/usr/bin/python3` |
 
 Spell the QEMU flag `-machine`. A local shell guard on this Mac pattern-matches `-M` after a variable expansion and blocks the command.
 
@@ -90,7 +90,7 @@ One file describes the board. Firmware and case both read it, so they cannot dis
 ```json
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "PiKM ESP32-S3 resolved board spec",
+  "title": "ESPKM ESP32-S3 resolved board spec",
   "type": "object",
   "required": ["schema_version", "lock", "identity", "pcb", "keepout", "usb", "buttons", "antenna", "firmware"],
   "properties": {
@@ -217,8 +217,8 @@ The lock moved twice that day: XIAO, then the Unexpected Maker TinyS3[D] (Adafru
 | PCB outline | 21.0 × 17.8 ± 0.1 mm (Seeed datasheet, Nov 2026, section 7.5) |
 | USB | One USB-C receptacle on the native USB-OTG pins (GPIO19 D-, GPIO20 D+). Body 8.98 mm wide, overhang 1.80 ± 0.10 mm |
 | Antenna | The included FPC element, 37.4 × 17.5 mm, on an 80 mm coax to the board's U.FL connector, mounted **inside** the shell. No coax exit, no notch |
-| RF switch | None (`PIKM_ANT_SWITCH_GPIO=-1`) |
-| LED | User LED on GPIO21, active-low (`PIKM_LED_GPIO=21`, `PIKM_LED_ACTIVE_LOW=y`) |
+| RF switch | None (`ESPKM_ANT_SWITCH_GPIO=-1`) |
+| LED | User LED on GPIO21, active-low (`ESPKM_LED_GPIO=21`, `ESPKM_LED_ACTIVE_LOW=y`) |
 | Buttons | BOOT and RESET both `open-case`. No holes in the top face |
 | Case | Rounded puck about 47 mm across. The USB-C opening is the only opening to the outside |
 | UART0 | GPIO43 and GPIO44 are on pads D6 and D7 (`uart0_exposed: true`) |
@@ -245,14 +245,14 @@ The top-level blocks of `case-esp32/board_spec.json` for this target:
 
 `antenna.type` stays `external` because the radiator is a separate element on a lead, not part of the PCB. "Internal" describes where the case puts it.
 
-**What has to change back.** The table was written at the moment of the final lock, when both tracks were on the TinyS3[D]. By the last gate run that day the firmware track had returned to `SPIRAM_MODE_OCT`, `PIKM_LED_GPIO=21` and `PIKM_ANT_SWITCH_GPIO=-1`, so its rows are done. `case-esp32/board_spec.json` still selected `tinys3d`, which left P0-03, P0-04, P0-10, P0-11 and P0-13 red; the other seven Phase 0 checks passed.
+**What has to change back.** The table was written at the moment of the final lock, when both tracks were on the TinyS3[D]. By the last gate run that day the firmware track had returned to `SPIRAM_MODE_OCT`, `ESPKM_LED_GPIO=21` and `ESPKM_ANT_SWITCH_GPIO=-1`, so its rows are done. `case-esp32/board_spec.json` still selected `tinys3d`, which left P0-03, P0-04, P0-10, P0-11 and P0-13 red; the other seven Phase 0 checks passed.
 
 | Item | Locked value | Found in the tree | Owner and gate |
 | :-- | :-- | :-- | :-- |
 | Preset and identity | `xiao-esp32s3`, `113991114`, `ESP32-S3R8` | `case-esp32/board_spec.json` selects `tinys3d` with the Unexpected Maker identity | Case, P0-10 |
 | PSRAM mode | Octal | `CONFIG_SPIRAM_MODE_QUAD=y` in `esp32/sdkconfig.defaults` | Firmware, P0-03. A quad setting on an octal part fails PSRAM initialisation at boot. The QEMU harness must pass `-m 8M` and `-global driver=ssi_psram,property=is_octal,value=true` |
-| LED | GPIO21, active-low | `CONFIG_PIKM_LED_GPIO=-1` | Firmware, P0-04 |
-| RF switch | None | `CONFIG_PIKM_ANT_SWITCH_GPIO=38`, and the Kconfig range is fixed at 38 | Firmware, P0-13. The option needs to accept `-1`. Driving GPIO38 on the XIAO would toggle an unrelated pin |
+| LED | GPIO21, active-low | `CONFIG_ESPKM_LED_GPIO=-1` | Firmware, P0-04 |
+| RF switch | None | `CONFIG_ESPKM_ANT_SWITCH_GPIO=38`, and the Kconfig range is fixed at 38 | Firmware, P0-13. The option needs to accept `-1`. Driving GPIO38 on the XIAO would toggle an unrelated pin |
 | Outline | 21.0 × 17.8 mm | The preset in use is 36.30 × 17.78 mm | Case, P0-11 |
 | Case meshes | A 47 mm zero-hole puck with the FPC element inside | The checked-in STL files and `verification.json` are the first XIAO puck: 34.4 mm across, with two probe holes and no room for the element | Case, all of Phase 4 |
 
@@ -265,25 +265,25 @@ The lock does not state PCB thickness, receptacle axis height, button coordinate
 | P0-01 | Resolved spec validates against the schema | Zero validation errors |
 | P0-02 | Flash size agrees with firmware | `firmware.flash_mb` equals `ESPTOOLPY_FLASHSIZE` in the generated `prod` configuration (`build-prod/config/sdkconfig.json`) |
 | P0-03 | PSRAM agrees with firmware | `psram_mb > 0` exactly when `SPIRAM` is true; `psram_mode == "octal"` exactly when `SPIRAM` and `SPIRAM_MODE_OCT` are both true, and `psram_mode == "quad"` exactly when `SPIRAM` and `SPIRAM_MODE_QUAD` are both true. For the locked board that means `SPIRAM_MODE_OCT` |
-| P0-04 | LED pin is safe and agrees | `led.type == "gpio"` implies `led.gpio == PIKM_LED_GPIO` and `led.active_low == PIKM_LED_ACTIVE_LOW`. Otherwise `PIKM_LED_GPIO == -1`. `led.gpio` is not 0, 3, 19, 20, 45 or 46 (USB pins and strapping pins) |
+| P0-04 | LED pin is safe and agrees | `led.type == "gpio"` implies `led.gpio == ESPKM_LED_GPIO` and `led.active_low == ESPKM_LED_ACTIVE_LOW`. Otherwise `ESPKM_LED_GPIO == -1`. `led.gpio` is not 0, 3, 19, 20, 45 or 46 (USB pins and strapping pins) |
 | P0-05 | Partition table fits | Highest `offset + size` in `esp32/partitions.csv` is at most `flash_mb` MiB |
 | P0-06 | The HID port is the native port and is USB-C | Enforced by the `const` values in the schema |
 | P0-07 | Recovery path exists | `buttons.boot` is not null and `boot_access` is not `blocked`. A board that cannot reach ROM download mode cannot be reflashed once the HID firmware owns the port |
 | P0-08 | Second console is declared | `usb.second_port` and `firmware.uart0_exposed` are both present in the resolved spec. When either says a console exists, P4-PORT-01 has to close it |
-| P0-09 | Origin is in the contract | `firmware.rp_host` is a lowercase DNS name with at least two labels. An IP address or `.local` name fails. If `PIKM_RP_HOST` is set for the run it must be the same name |
+| P0-09 | Origin is in the contract | `firmware.rp_host` is a lowercase DNS name with at least two labels. An IP address or `.local` name fails. If `ESPKM_RP_HOST` is set for the run it must be the same name |
 | P0-10 | Locked identity | The preset is `xiao-esp32s3`, `identity.vendor` is `Seeed Studio`, `identity.model` is `XIAO ESP32S3`, `identity.sku` is `113991114`, `identity.module` is `ESP32-S3R8`, `firmware.flash_mb` is 8, `firmware.psram_mb` is 8, `firmware.psram_mode` is `octal`, `firmware.led` is `gpio` on 21 with `active_low` true, `antenna.type` is `external`, `antenna.select_gpio` is absent, and both `buttons.boot_access` and `buttons.reset_access` are `open-case` |
 | P0-11 | Preset agrees with the datasheet | Resolved `pcb.length` is 21.0 ± 0.1, `pcb.width` is 17.8 ± 0.1, `usb.width` is 8.98 ± 0.1 and `usb.overhang` is 1.80 ± 0.10 (Seeed datasheet, Nov 2026, section 7.5). The vendor STEP gives 1.527 mm of overhang, 0.27 mm less, which is more than the alignment tolerance in P4-USB-03, so calipers on the real unit decide. Once `lock.status` is `measured`, a caliper value recorded in `board_overrides` replaces the datasheet value and this check is reported as superseded |
 | P0-12 | Measured (only with `--require-measured`) | `lock.status == "measured"` |
-| P0-13 | No RF switch | The resolved spec has no `antenna.select_gpio`, and `PIKM_ANT_SWITCH_GPIO` in the generated `prod` configuration is `-1`. For a board that does have a switch, the two must name the same pin |
+| P0-13 | No RF switch | The resolved spec has no `antenna.select_gpio`, and `ESPKM_ANT_SWITCH_GPIO` in the generated `prod` configuration is `-1`. For a board that does have a switch, the two must name the same pin |
 
 Until the board arrives, P0 passes with `lock.status == "selected"` so later phases can proceed. Phase 5 and the final case print require `--require-measured`.
 
 ## 5. Phase 1: host crypto, HID and protocol gate
 
-The firmware's pure logic (challenge, WebAuthn verification, CBOR and COSE parsing, vault, key table, report encoding, arbiter, bearer check, token bucket) is compiled for the host from the same C sources and tested with no hardware. The Pi suite stays green alongside it, because it is the reference implementation.
+The firmware's pure logic (challenge, WebAuthn verification, CBOR and COSE parsing, vault, key table, report encoding, arbiter, bearer check, token bucket) is compiled for the host from the same C sources and tested with no hardware. The host and QEMU suites share a standalone [HID reference](../esp32/tests/hid_reference.py).
 
 ```bash
-uv run --extra dev pytest tests -q                           # Pi reference: must stay green
+/usr/bin/python3 mac/test_state_agent.py
 cmake -S esp32/tests -B esp32/build-host && cmake --build esp32/build-host
 (cd esp32/tests && python3 -m unittest -v test_host test_provision && node test_phone.mjs)
 ```
@@ -292,30 +292,30 @@ Those are the commands the firmware track ships today, and the gate script runs 
 
 Tests that need a clock use an injected monotonic clock. Tests that need randomness use an injected generator. No test sleeps.
 
-### 5.1 HID bytes (parity with `src/pikm/hid.py`)
+### 5.1 HID bytes
 
 | ID | Criterion |
 | :-- | :-- |
-| P1-HID-01 | Key table has exactly 95 entries for `0x20..0x7E`. `space=0x2C`; `a-z=0x04..0x1D`; `1-9,0=0x1E..0x27`; `- = [ ] \` are `0x2D..0x31`; `; ' `` ` `` , . /` are `0x33..0x38`; shifted forms use modifier `0x02`. No entry uses usage `0x32`. The table equals one generated from `pikm.hid._KEYS` |
-| P1-HID-02 | Keyboard report descriptor is byte-identical to the 63 bytes in `scripts/usb-gadget.sh:67-70`. Pointer descriptor is byte-identical to the 58 bytes at `:75-78`. The Pi test asserts only the keyboard length; this gate asserts content |
+| P1-HID-01 | Key table has exactly 95 entries for `0x20..0x7E`. `space=0x2C`; `a-z=0x04..0x1D`; `1-9,0=0x1E..0x27`; `- = [ ] \` are `0x2D..0x31`; `; ' `` ` `` , . /` are `0x33..0x38`; shifted forms use modifier `0x02`. No entry uses usage `0x32`. The table equals `KEYS` in `esp32/tests/hid_reference.py` |
+| P1-HID-02 | Keyboard and pointer report descriptors match the 63-byte and 58-byte fixtures in `esp32/tests/hid_reference.py` byte for byte |
 | P1-HID-03 | `type("aZ!0|~ ?")` with Enter emits press/release pairs `(0,04) (2,1D) (2,1E) (0,27) (2,31) (2,35) (0,2C) (2,38) (0,28)`. Each press is `[mod, 00, key, 00×5]` and each release is eight zero bytes |
 | P1-HID-04 | For each suffix `\n`, `\t`, `\0`, `0x7F`, `0xC3 0xA9`: zero reports are emitted and the error text does not contain the input |
 | P1-HID-05 | Wake emits `02 00 00 00 00 00 00 00` then eight zeros. Lock emits `09 00 14 00 00 00 00 00` then eight zeros |
 | P1-HID-06 | If a press fails or times out, a release is still attempted with a 3.0 s budget. Press and move budgets are 1.0 s. Ready-polling interval is 5 ms |
 | P1-HID-07 | Reports are never queued for later. If the host is not ready by the deadline the action fails and nothing is retained |
-| P1-HID-08 | Pointer report is 6 bytes `<BHHb`: buttons, X, Y, wheel 0. `coord` is `v × 32767` in IEEE double, rounded half to even as Python's `round()` does (C: `lrint()` in the default rounding mode, not `lround()`): `0.0→00 00`, `0.02→8F 02`, `0.5→00 40`, `0.98→70 7D`, `1.0→FF 7F`, and the tie `7.629627368999298e-05→02 00` (the product is exactly 2.5; `lround()` would give 3). Left is `0x01`, right is `0x02` |
-| P1-HID-09 | A single click is move, down, up at the same coordinates, with 30 ms and 40 ms waits. A double click repeats the triple after 80 ms. `NaN`, `±Inf`, `-0.1`, `1.1` and button `middle` emit zero reports |
+| P1-HID-08 | Pointer report is 6 bytes `<BHHb`: buttons, X, Y, wheel 0. `coord` is `v × 32767` in IEEE double, rounded half to even as Python's `round()` does (C: `lrint()` in the default rounding mode, not `lround()`): `0.0→00 00`, `0.02→8F 02`, `0.5→00 40`, `0.98→70 7D`, `1.0→FF 7F`, and the tie `7.629627368999298e-05→02 00` (the product is exactly 2.5; `lround()` would give 3). Left is `0x01`, right is `0x02`, middle is `0x04` |
+| P1-HID-09 | A single click is move, down, up at the same coordinates, with 30 ms and 40 ms waits. A double click repeats the triple after 80 ms. `NaN`, `±Inf`, `-0.1`, `1.1` and unknown buttons emit zero reports |
 | P1-HID-10 | Timing constants: key press 25 ms, gap after release 25 ms, wake settle 800 ms |
 
 ### 5.2 Stateless challenges and replay
 
-Known-answer vector: HMAC key = `0B` × 32, nonce = `30 31 … 3F`, expiry = 1000, origin = `https://pikm.test`.
+Known-answer vector: HMAC key = `0B` × 32, nonce = `30 31 … 3F`, expiry = 1000, origin = `https://espkm.test`.
 
 | Action | MAC (16 bytes) | Challenge, base64url |
 | :-- | :-- | :-- |
-| `unlock` | `c3e2081665793938ef56709f55f945e5` | `MDEyMzQ1Njc4OTo7PD0-PwAAAAAAAAPow-IIFmV5OTjvVnCfVflF5Q` |
-| `lock` | `f74809f82963caee998da888c09d1871` | `MDEyMzQ1Njc4OTo7PD0-PwAAAAAAAAPo90gJ-Cljyu6ZjaiIwJ0YcQ` |
-| `enroll` | `71a335245fb6df6cba08f3df9c2d5887` | `MDEyMzQ1Njc4OTo7PD0-PwAAAAAAAAPocaM1JF-232y6CPPfnC1Yhw` |
+| `unlock` | `d37368468185209c084ab2c40fad983f` | `MDEyMzQ1Njc4OTo7PD0-PwAAAAAAAAPo03NoRoGFIJwISrLED62YPw` |
+| `lock` | `a97cc10d43984782cd42cec440d0733f` | `MDEyMzQ1Njc4OTo7PD0-PwAAAAAAAAPoqXzBDUOYR4LNQs7EQNBzPw` |
+| `enroll` | `5e0bb0b0dc5c3899d6ff1e7093118236` | `MDEyMzQ1Njc4OTo7PD0-PwAAAAAAAAPoXguwsNxcOJnW_x5wkxGCNg` |
 
 | ID | Criterion |
 | :-- | :-- |
@@ -351,9 +351,9 @@ The Pi delegates this to `py_webauthn`. On the ESP32 it is hand-written, so it g
 Known-answer vector: PRF output = `00 01 … 1F`, credential ID = `A0 A1 … AF`, IV = `10 11 … 1B`, password = `correct-Horse-battery-staple-42!`.
 
 ```
-vault key  = bc2b6c707babb87205cbe4faad01898e0e3741f1ba048365d633dc8bded9ac0c
-ct ‖ tag   = 24660927916d1029615b43cb017583feba6182a1d4e5ed56cc35f47bccb134e6
-             e7d0cbca859338670d161e1b41467141
+vault key  = f307b3fb1e02f885d1d39d79ca86651c78404fe1149ab831bc0ba785ec393392
+ct ‖ tag   = 4b322fa4f3cc6306e2d3320181ffd1738e5ae48f9a76b7cb1c599144a83e8399
+             304f5f0497c86f51f01bd58f819c6559
 ```
 
 | ID | Criterion |
@@ -388,7 +388,7 @@ The ESP32 has one HID arbiter that both lanes go through. It is stricter than th
 | P1-HTTP-02 | Origin normalization matches `tests/test_web.py:418-441`: default ports stripped, lower-cased, `https` required off loopback, no path, query, fragment or userinfo |
 | P1-HTTP-03 | A body with `bootstrap_token: "super-secret-token"` and a non-object credential returns `422` with body exactly `{"detail":"invalid request body"}`. The token appears nowhere in the response. Every error body is `{"detail":"<text>"}` with a fixed text, compared byte for byte. Human lane: `401 passkey verification failed`, `401 invalid or already used bootstrap token`, `400 unsupported action`, `400 vault key rejected`, `403 invalid origin`, `500 vault error`, `503 USB HID device error`. Agent lane: `403 browser origins are not allowed`, `401 unauthorized`, `423 unlock in progress`, `429 rate limit exceeded`, `503 pointer unavailable` |
 | P1-HTTP-04 | Every response carries `X-Content-Type-Options: nosniff`. Human lane adds `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and `Cache-Control: no-store` on `/api/*`. Agent lane adds `Cache-Control: no-store` on everything, including `404` |
-| P1-HTTP-05 | Body size is capped from `Content-Length` before reading (8 KiB on the human lane, 256 bytes on the agent lane). Chunked uploads are refused. Field caps match `src/pikm/web.py:39-59` |
+| P1-HTTP-05 | Body size is capped from `Content-Length` before reading (8 KiB on the human lane, 256 bytes on the agent lane). Chunked uploads are refused. Field caps match the original Python implementation (`web.py:39-59`) |
 
 ## 6. Phase 2: ESP-IDF build and hardening gate
 
@@ -417,16 +417,16 @@ An optional transport overlay such as `sdkconfig.microlink.defaults` is a varian
 | P2-BLD-01 | Clean build of `qemu` and `prod` from an empty build directory | Exit 0, zero compiler warnings in `esp32/main` (`-Werror` for project sources) |
 | P2-BLD-02 | Target and toolchain | `project_description.json` has `"target": "esp32s3"` and `"git_revision": "v5.5.7"` |
 | P2-BLD-03 | Dependencies are pinned | `esp32/dependencies.lock` is tracked and unchanged by the build (`git diff --exit-code`) |
-| P2-BLD-04 | Mock sink is absent from `prod` | `strings build-prod/pikm.bin` contains no `PIKM_HID` line prefix |
-| P2-BLD-05 | No secret-shaped format strings | `strings build-prod/pikm.bin` matches none of `password`, `key_b64`, `bootstrap_token=%`, `Bearer %` as log format text. Field names inside the embedded page and JSON keys are allow-listed in the script |
+| P2-BLD-04 | Mock sink is absent from `prod` | `strings build-prod/espkm.bin` contains no `ESPKM_HID` line prefix |
+| P2-BLD-05 | No secret-shaped format strings | `strings build-prod/espkm.bin` matches none of `password`, `key_b64`, `bootstrap_token=%`, `Bearer %` as log format text. Field names inside the embedded page and JSON keys are allow-listed in the script |
 
 ### 6.3 Size budgets
 
-Numbers come from `python -m esp_idf_size --ng --format json2 build-prod/pikm.map` and from file sizes. On 2026-12-23 the `prod` build measured 803,072 bytes of app image (25.5 % of the partition), a 14,560-byte bootloader and 121,391 bytes of static DIRAM (35.5 %). `idf.py size --format json` switches to the legacy tool, which reports zero DRAM on the S3; do not use it.
+Numbers come from `python -m esp_idf_size --ng --format json2 build-prod/espkm.map` and from file sizes. On 2026-12-23 the `prod` build measured 803,072 bytes of app image (25.5 % of the partition), a 14,560-byte bootloader and 121,391 bytes of static DIRAM (35.5 %). `idf.py size --format json` switches to the legacy tool, which reports zero DRAM on the S3; do not use it.
 
 | ID | Budget | Pass criterion |
 | :-- | :-- | :-- |
-| P2-SIZE-01 | App image | `pikm.bin` is at most 85 % of the smallest app partition in `partitions.csv` |
+| P2-SIZE-01 | App image | `espkm.bin` is at most 85 % of the smallest app partition in `partitions.csv` |
 | P2-SIZE-02 | Bootloader | `bootloader.bin` is at most `CONFIG_PARTITION_TABLE_OFFSET - CONFIG_BOOTLOADER_OFFSET_IN_FLASH` bytes (the S3 bootloader sits at `0x0`, so 65,536 with the table at `0x10000`). For `secure`, measure the signed bootloader |
 | P2-SIZE-03 | Static RAM | `DIRAM.used` is at most 60 % of `DIRAM.total` (341,760 bytes on this target), leaving at least 136 KB for heap before the bootloader region is returned |
 | P2-SIZE-04 | IRAM | Reported for the record. IRAM shows 100 % used on a normal S3 build because overflow spills into DIRAM; it is not a failure |
@@ -444,7 +444,7 @@ Read from `build-<profile>/config/sdkconfig.json` (keys have no `CONFIG_` prefix
 | ID | Key | Required value | Reason |
 | :-- | :-- | :-- | :-- |
 | P2-CFG-01 | `IDF_TARGET` | `"esp32s3"` | |
-| P2-CFG-02 | `PIKM_HID_MOCK`, `ETH_USE_OPENETH` | `false` | The mock logs every keystroke |
+| P2-CFG-02 | `ESPKM_HID_MOCK`, `ETH_USE_OPENETH` | `false` | The mock logs every keystroke |
 | P2-CFG-03 | `ESP_CONSOLE_NONE`, `ESP_CONSOLE_SECONDARY_NONE` | `true` | The default secondary console is USB-Serial/JTAG. UART0 TX is a physical pin |
 | P2-CFG-04 | `ESP_CONSOLE_USB_SERIAL_JTAG`, `ESP_CONSOLE_USB_CDC` | `false` | HID mode owns the PHY; no serial endpoint is offered to the Mac |
 | P2-CFG-05 | `TINYUSB_HID_COUNT` | `2` | Two interfaces, no report IDs |
@@ -463,9 +463,9 @@ Read from `build-<profile>/config/sdkconfig.json` (keys have no `CONFIG_` prefix
 | P2-CFG-18 | `HTTPD_MAX_REQ_HDR_LEN` | at least `2048` | Safari request headers exceed the 1024 default |
 | P2-CFG-19 | `LWIP_MAX_SOCKETS` | at least `14` | Each server needs `max_open_sockets + 3` sockets and ESP-IDF checks that per server only, so two servers can start and then run out under load. 14 covers two servers at the default of 4. Raise it in the same commit as any larger `max_open_sockets` |
 
-| P2-CFG-21 | Antenna switch level and order | Only for a board with an RF switch: the firmware sets `PIKM_ANT_SWITCH_GPIO` to `antenna.onboard_level` before Wi-Fi starts. The locked board has none, so P0-13 requiring `-1` is the whole check and the script reports this row as `INFO` | A stray write to an unused switch pin toggles whatever else is on it |
+| P2-CFG-21 | Antenna switch level and order | Only for a board with an RF switch: the firmware sets `ESPKM_ANT_SWITCH_GPIO` to `antenna.onboard_level` before Wi-Fi starts. The locked board has none, so P0-13 requiring `-1` is the whole check and the script reports this row as `INFO` | A stray write to an unused switch pin toggles whatever else is on it |
 
-**`qemu` must have** `PIKM_HID_MOCK`, `ETH_USE_OPENETH` and `ESP_CONSOLE_UART_DEFAULT` true (P2-CFG-20), and its binary is never passed to a flash command (the script refuses to flash at all).
+**`qemu` must have** `ESPKM_HID_MOCK`, `ETH_USE_OPENETH` and `ESP_CONSOLE_UART_DEFAULT` true (P2-CFG-20), and its binary is never passed to a flash command (the script refuses to flash at all).
 
 **`secure` additionally must have:**
 
@@ -504,12 +504,12 @@ The script does not yet automate P2-BLD-05, P2-ISO-03, P2-ISO-05, P2-SEC-06 or P
 
 Consequences for the harness:
 
-- The `qemu` build compiles TinyUSB out and sends each report to a UART sink as one line: `PIKM_HID {"device":"keyboard","hex":"0200000000000000",...}`. The sink is fed by the same arbiter code path as the TinyUSB backend, below the point where the two differ.
+- The `qemu` build compiles TinyUSB out and sends each report to a UART sink as one line: `ESPKM_HID {"device":"keyboard","hex":"0200000000000000",...}`. The sink is fed by the same arbiter code path as the TinyUSB backend, below the point where the two differ.
 - Networking is `-nic user,model=open_eth,hostfwd=tcp:127.0.0.1:<H>-:443,hostfwd=tcp:127.0.0.1:<A>-:8443`.
 - `idf.py qemu` rebuilds the flash image on every run, which erases NVS, and it forces 32 MB of PSRAM. The harness therefore launches `qemu-system-xtensa` directly with its own image, with `-m` equal to `firmware.psram_mb` (or no `-m` for 0), and with `-global driver=timer.esp32s3.timg,property=wdt_disable,value=true`. The `timer.esp32c3.timg` name in Espressif's S3 notes is stale and is ignored with a warning.
 - The eFuse file is QEMU's 1024-byte image with BLOCK0 at offset 0. The harness starts from the S3 default and writes the `HMAC_UP` key purpose, the key bytes and the protection bits straight into that image before first boot. A file made by `espefuse.py --virt --path-efuse-file` has a different layout and cannot be used as the QEMU drive; `--virt` is for the rehearsal in P2-SEC-08 only.
 - The flash image is `esptool.py --chip esp32s3 merge_bin --fill-flash-size <flash_mb>MB`, with the factory partition produced by `esp32/tools/provision.py` from synthetic values.
-- The test client connects to `127.0.0.1:<H>` with SNI and `Origin` set to the test RP (`pikm.test`), trusting only the test certificate. `--insecure` is not used.
+- The test client connects to `127.0.0.1:<H>` with SNI and `Origin` set to the test RP (`espkm.test`), trusting only the test certificate. `--insecure` is not used.
 - Secure Boot and flash encryption are **not** gated in QEMU. Espressif's own documents disagree about Secure Boot on the S3 machine, and flash-encryption bugs were still being fixed after the pinned release.
 
 ```bash
@@ -520,13 +520,13 @@ That is the firmware track's end-to-end script, and the gate script runs it afte
 
 ### 7.2 Checks
 
-The client is a software authenticator modelled on `SoftAuthenticator` in `tests/test_web.py`, with the RP ID as a parameter (the original hashes a module constant): a real P-256 key, `none` attestation, PRF output, the same HKDF and AES-GCM as the page. It talks TLS to the emulated device as RP `pikm.test`.
+The [software authenticator](../esp32/tests/authenticator.py) uses a real P-256 key, `none` attestation, PRF output and the same HKDF and AES-GCM as the page. It talks TLS to the emulated device as RP `espkm.test`.
 
 | ID | Check | Pass criterion |
 | :-- | :-- | :-- |
-| P3-BOOT-01 | Boot | A line containing `PiKM ready` appears on UART0 within 60 s. Both ports accept TLS |
+| P3-BOOT-01 | Boot | A line containing `ESPKM ready` appears on UART0 within 60 s. Both ports accept TLS |
 | P3-TLS-01 | TLS | Handshake completes with certificate verification on, protocol TLS 1.2 or later. A plain-HTTP request to either port gets no HTTP response |
-| P3-E2E-01 | Status before enrollment | The status object has exactly the keys `configured`, `passkey_count`, `hid_ready`, `has_bootstrap_token`, `mac_state`, `rp_id`, `origin`, with values `false`, `0`, `true`, `true`, `"unknown"`, `"pikm.test"`, `"https://pikm.test"` |
+| P3-E2E-01 | Status before enrollment | The status object has exactly the keys `configured`, `passkey_count`, `hid_ready`, `has_bootstrap_token`, `mac_state`, `rp_id`, `origin`, with values `false`, `0`, `true`, `true`, `"unknown"`, `"espkm.test"`, `"https://espkm.test"` |
 | P3-E2E-02 | Enrollment | Options then enroll return `200`. `passkey_count` becomes 1 |
 | P3-E2E-03 | Token is spent | Repeating the enrollment request and requesting options with the same token both return `401`. `has_bootstrap_token` is `false` |
 | P3-E2E-04 | Unlock bytes | The synthetic password is the 95 printable ASCII characters in order. Captured keyboard lines are exactly: wake press, release, then for each character a press and a release matching the P1-HID-01 table, then Enter press and release. Nothing else is captured. The HTTP response does not contain the password |
@@ -545,7 +545,7 @@ The client is a software authenticator modelled on `SoftAuthenticator` in `tests
 | P3-PERSIST-04 | Counter persists | With a counter-bearing authenticator, the stored counter survives a cold boot and a stale counter returns `401` |
 | P3-PERSIST-05 | Torn write | QEMU is killed during enrollment at 20 delays drawn from a fixed-seed generator (0 to 2 s after the request is sent). Every relaunch shows either zero credentials with the token valid, or one credential with the token spent. Wall-clock kill points are not exactly reproducible; the invariant must hold at all of them |
 | P3-PERSIST-06 | No silent eFuse burn | Booted on an eFuse image whose HMAC key block is empty or unprotected, the firmware does not open storage, serves nothing, and the eFuse image is byte-identical afterwards |
-| P3-LOG-01 | Nothing secret on the console | The complete UART0 capture and every HTTP response body of the run contain none of: the synthetic password, the vault key in hex or base64url, the bootstrap token, the agent token, the PRF output. `PIKM_HID` lines are excluded from this search because the mock prints keystrokes by design |
+| P3-LOG-01 | Nothing secret on the console | The complete UART0 capture and every HTTP response body of the run contain none of: the synthetic password, the vault key in hex or base64url, the bootstrap token, the agent token, the PRF output. `ESPKM_HID` lines are excluded from this search because the mock prints keystrokes by design |
 | P3-MEM-01 | Heap | With four TLS sessions held open during one unlock, the minimum free internal heap printed by a `qemu`-only debug line at the end of the run is at least 40,960 bytes |
 
 Timing in QEMU is not real. P3 asserts order and content. The 25 ms, 30 ms, 40 ms, 80 ms and 800 ms intervals are asserted with an injected clock in Phase 1 and observed on hardware in P5-X2.
@@ -654,10 +654,10 @@ A reviewer answers every question with yes or no and cites the image. Any "no" o
 | ID | Precondition | Pass criterion |
 | :-- | :-- | :-- |
 | P5-PRE-01 | Earlier gates | `scripts/esp32-gate.sh all --require-measured` is green on the commit being flashed |
-| P5-PRE-02 | Artifacts | A directory outside the repository holds `flash_args`, `bootloader/bootloader.bin`, `partition_table/partition-table.bin` and `pikm.bin` in the layout `flash_args` refers to, the factory image, and a `SHA256SUMS` file, all from the `prod` profile of that commit. `shasum -a 256 -c SHA256SUMS` exits 0 |
+| P5-PRE-02 | Artifacts | A directory outside the repository holds `flash_args`, `bootloader/bootloader.bin`, `partition_table/partition-table.bin` and `espkm.bin` in the layout `flash_args` refers to, the factory image, and a `SHA256SUMS` file, all from the `prod` profile of that commit. `shasum -a 256 -c SHA256SUMS` exits 0 |
 | P5-PRE-03 | Origin works from the phone | The RP host name resolves from the phone on the network path it will use, and the certificate for it is publicly trusted and has at least 14 days left |
 | P5-PRE-04 | Recovery kit | A wired keyboard is plugged into the Mac or within reach. The human knows the Mac password. A second known-good USB-C data cable is at hand |
-| P5-PRE-05 | Secrets are staged without being read | The provisioning directory is mode `0700`. The bootstrap token file is opened only by the human. The agent token is moved to `~/.config/pikm/agent-token` with the temp-file, non-empty check, rename sequence from `AGENTS.md` step 5, and an existing token is byte-identical afterwards if the step is repeated |
+| P5-PRE-05 | Secrets are staged without being read | The provisioning directory is mode `0700`. The bootstrap token file is opened only by the human. The agent token is moved to `~/.config/espkm/agent-token` with the temp-file, non-empty check, rename sequence from `AGENTS.md` step 5, and an existing token is byte-identical afterwards if the step is repeated |
 | P5-PRE-06 | Mac state | Unlocked. On an Apple Silicon laptop, *Privacy & Security → Allow accessories to connect* is set so a new accessory can be approved |
 | P5-PRE-07 | Board matches the contract | Calipers confirm `pcb`, `usb` and button positions within 0.2 mm of the spec, or the measured values are recorded in `board_overrides` and Phase 4 is re-run. `lock.status` is then set to `measured`. This comes before P5-PRE-01, which needs it |
 | P5-PRE-08 | Lid off, antenna on | S1 and recovery step R3 need the BOOT button, which is reachable only with the lid removed, so Phase 5 runs with the board in the open tray. The FPC antenna's U.FL plug is clicked onto the board before power is applied and stays on: this board has no onboard antenna. The lid goes on after S14, and S7 is repeated with it closed to confirm the coax was not pulled off |
@@ -674,17 +674,17 @@ S1 to S3 are untimed. They include the one irreversible step of this phase, and 
 | S2 | untimed | `esptool.py --chip esp32s3 -p <port> flash_id` with the port given explicitly | Chip is ESP32-S3. Detected flash size equals `firmware.flash_mb` | R1 |
 | S3 | untimed | **H approves** `espefuse.py -p <port> summary`. If the key block for `NVS_SEC_HMAC_EFUSE_KEY_ID` is unused, burn the HMAC key (one-way step O1 in 9.5) from the same key file the provisioning tool was given | The block's key purpose reads `HMAC_UP` and the block is read- and write-protected | R6 |
 | S4 | 0:00 | From the artifact directory: `esptool.py --chip esp32s3 -p <port> --after no_reset write_flash @flash_args <provision partition offset> <factory image>` | `Hash of data verified` for every region | R2 |
-| S5 | 1:30 | **H** Press RESET or replug | Within 10 s the serial node from S1 is gone. `system_profiler SPUSBHostDataType` shows the expected `usb_vid` and `usb_pid` with the PiKM product string. `hidutil list` shows one keyboard and one pointer from that vendor. No serial or storage interface is present | R2, R3 |
+| S5 | 1:30 | **H** Press RESET or replug | Within 10 s the serial node from S1 is gone. `system_profiler SPUSBHostDataType` shows the expected `usb_vid` and `usb_pid` with the ESPKM product string. `hidutil list` shows one keyboard and one pointer from that vendor. No serial or storage interface is present | R2, R3 |
 | S6 | 2:00 | **H** If Keyboard Setup Assistant opens, choose **ANSI (US)** | Recorded as shown or not shown. Either passes | |
 | S7 | 2:30 | From the Mac: `curl -fsS https://<host>:8443/health`. The request has to reach the device by the provisioned network path; the firmware drops other sources | `{"hid_ready":true}` within 60 s of S5 | R4 |
-| S8 | 3:30 | Test click at `(0.02, 0.98)`. The token goes to curl on standard input so it never appears in a process list: `printf 'header = "Authorization: Bearer %s"\n' "$(< ~/.config/pikm/agent-token)" \| curl -fsS -K - -X POST https://<host>:8443/click -H 'Content-Type: application/json' -d '{"x":0.02,"y":0.98}'` | `200`. `NSEvent.mouseLocation` divided by the primary screen size, with Y flipped because AppKit measures from the bottom, is within 0.02 of `(0.02, 0.98)`, and it differed before the click | R4 |
+| S8 | 3:30 | Test click at `(0.02, 0.98)`. The token goes to curl on standard input so it never appears in a process list: `printf 'header = "Authorization: Bearer %s"\n' "$(< ~/.config/espkm/agent-token)" \| curl -fsS -K - -X POST https://<host>:8443/click -H 'Content-Type: application/json' -d '{"x":0.02,"y":0.98}'` | `200`. `NSEvent.mouseLocation` divided by the primary screen size, with Y flipped because AppKit measures from the bottom, is within 0.02 of `(0.02, 0.98)`, and it differed before the click | R4 |
 | S9 | 4:30 | **H** copies the bootstrap token in their own terminal (`pbcopy < <file>`), opens `https://<host>` on the phone, pastes the token, types the Mac password, enrolls. The agent never opens the token file | Face ID prompts once or twice. Status shows `passkey_count: 1` and `has_bootstrap_token: false` | R5 |
 | S10 | 6:00 | **H** Lock the Mac with the phone's **Lock Mac** button | `ioreg -n Root -d1` shows `CGSSessionScreenIsLocked` within 3 s | R4 |
 | S11 | 6:30 | **H** Tap **Unlock Mac** once, with the Lock Screen showing | `CGSSessionScreenIsLocked` is gone within 10 s. No stray characters. **Stop after two failed attempts** | R7 |
 | S12 | 7:30 | **H** runs `tccutil reset AppleEvents com.apple.Terminal`, then `osascript -e 'tell application "System Events" to count processes'` in Terminal. The agent screenshots the Automation prompt and posts one click on **Don't Allow** | The `osascript` command exits non-zero within 5 s of the click. Choosing Don't Allow leaves the Mac's privacy settings as they were | R4 |
 | S13 | 8:30 | **H** Lock again. The agent runs `pmset displaysleepnow` and waits 5 s. **H** taps **Unlock Mac** | `CGSSessionScreenIsLocked` is gone within 10 s. This exercises the wake tap and its 0.8 s settle | R7 |
 | S14 | 9:30 | `curl -fsS https://<host>:8443/health`, then list `/dev/cu.*` and run `system_profiler SPUSBHostDataType` | Health is true. No `/dev/cu.usbmodem*` node exists that was absent before S1, and no `0x303a:0x1001` device is listed, so the running firmware offers no flashing interface | R3 |
-| P5-POST-01 | after | **H** moves the provisioning directory (TLS private key, HMAC key file, Wi-Fi password, factory image, bootstrap token) to another device they control and deletes it from the Mac | Listing the provisioning directory fails. Only `~/.config/pikm/agent-token`, mode `0600`, remains. A process on the Mac holding the TLS key could impersonate the origin to the phone; this is the ESP32 form of "revoke the setup agent's SSH key" | |
+| P5-POST-01 | after | **H** moves the provisioning directory (TLS private key, HMAC key file, Wi-Fi password, factory image, bootstrap token) to another device they control and deletes it from the Mac | Listing the provisioning directory fails. Only `~/.config/espkm/agent-token`, mode `0600`, remains. A process on the Mac holding the TLS key could impersonate the origin to the phone; this is the ESP32 form of "revoke the setup agent's SSH key" | |
 
 The smoke test passes when S4 to S14 each pass on the first attempt and S14 completes within 10:00.
 

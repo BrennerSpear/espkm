@@ -31,10 +31,10 @@ class ProvisionTests(unittest.TestCase):
 
     def test_invalid_input_rejected_before_generation(self):
         for changes in (
-            {"host": "https://pikm.test"},
+            {"host": "https://espkm.test"},
             {"host": "127.0.0.1"},
             {"host": "elsewhere.test"},
-            {"host": "PiKM.test"},
+            {"host": "ESPKM.test"},
             {"key": certificate()[1]},
             {"generation": 0},
             {"generation": -1},
@@ -96,7 +96,7 @@ class ProvisionTests(unittest.TestCase):
         )
 
     def test_disable_bootstrap(self):
-        with tempfile.TemporaryDirectory(prefix="pikm-disabled-") as td:
+        with tempfile.TemporaryDirectory(prefix="espkm-disabled-") as td:
             root = Path(td)
             (root / "agent").write_text(self.args["agent"])
             (root / "old").write_text(self.args["bootstrap"])
@@ -117,7 +117,7 @@ class ProvisionTests(unittest.TestCase):
             self.assertNotEqual(image, (root / "again/factory.bin").read_bytes())
 
     def test_cli_permissions_encryption_and_safe_renewal(self):
-        with tempfile.TemporaryDirectory(prefix="pikm-check-provision-") as td:
+        with tempfile.TemporaryDirectory(prefix="espkm-check-provision-") as td:
             root = Path(td)
             out = root / "before"
 

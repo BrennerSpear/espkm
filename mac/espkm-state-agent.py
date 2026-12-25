@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Optional macOS LaunchAgent that reports lock state to pikm-agent (:8443/state).
+"""Optional macOS LaunchAgent that reports lock state to ESPKM (:8443/state).
 
 Uses only the macOS standard library and ``ioreg`` (no third-party packages,
 no Accessibility or Screen Recording permissions). The unlock guard uses this
@@ -54,9 +54,9 @@ def post_state(url: str, token: str, state: str) -> None:
 
 
 def main() -> None:
-    url = os.environ.get("PIKM_AGENT_URL", "").strip()
+    url = os.environ.get("ESPKM_AGENT_URL", "").strip()
     token_path = Path(
-        os.environ.get("PIKM_AGENT_TOKEN_FILE", "~/.config/pikm/agent-token")
+        os.environ.get("ESPKM_AGENT_TOKEN_FILE", "~/.config/espkm/agent-token")
     ).expanduser()
     try:
         parsed = urllib.parse.urlparse(url)
@@ -71,7 +71,7 @@ def main() -> None:
         valid = False
     if not valid:
         print(
-            "Set PIKM_AGENT_URL to an HTTPS URL (e.g. https://pi.tailnet.ts.net:8443).",
+            "Set ESPKM_AGENT_URL to an HTTPS URL (e.g. https://espkm.tailnet.ts.net:8443).",
             file=sys.stderr,
         )
         sys.exit(2)

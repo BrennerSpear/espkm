@@ -164,7 +164,7 @@ bool pk_challenge(pk_challenges *state, const char *origin, const char *action, 
             // Only verified ceremonies can fill this cache. Retire all outstanding
             // challenges together instead of evicting any still-replayable nonce.
             uint8_t next[32];
-            if (!pk_derive(state->key, 32, "pikm/challenge-rotation", next, sizeof(next))) return false;
+            if (!pk_derive(state->key, 32, "espkm/challenge-rotation", next, sizeof(next))) return false;
             mbedtls_platform_zeroize(state, sizeof(*state));
             memcpy(state->key, next, 32);
             mbedtls_platform_zeroize(next, sizeof(next));

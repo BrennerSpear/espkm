@@ -11,7 +11,7 @@
 #include "lwip/sockets.h"
 #include "mbedtls/platform_util.h"
 #include "network.h"
-#if CONFIG_PIKM_HID_MOCK
+#if CONFIG_ESPKM_HID_MOCK
 #include "esp_heap_caps.h"
 #include "freertos/task.h"
 #endif
@@ -19,10 +19,10 @@
 static esp_err_t serve(httpd_req_t *req)
 {
     if (!network_permitted(httpd_req_to_sockfd(req))) return ESP_FAIL;
-#if CONFIG_PIKM_HID_MOCK
+#if CONFIG_ESPKM_HID_MOCK
     if (!strcmp(req->uri, "/api/status") || !strcmp(req->uri, "/health")) {
         const uint32_t caps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
-        printf("PIKM_HEAP %s free=%u minimum=%u stack=%u\n", req->uri,
+        printf("ESPKM_HEAP %s free=%u minimum=%u stack=%u\n", req->uri,
                (unsigned)heap_caps_get_free_size(caps),
                (unsigned)heap_caps_get_minimum_free_size(caps),
                (unsigned)uxTaskGetStackHighWaterMark(NULL));
@@ -43,7 +43,7 @@ esp_err_t https_listen(const pk_tls *tls, uint16_t port, esp_err_t (*dispatch)(h
 {
     httpd_ssl_config_t cfg = HTTPD_SSL_CONFIG_DEFAULT();
     cfg.port_secure = port;
-    cfg.httpd.ctrl_port = ESP_HTTPD_DEF_CTRL_PORT + (port == CONFIG_PIKM_HUMAN_PORT ? 1 : 2);
+    cfg.httpd.ctrl_port = ESP_HTTPD_DEF_CTRL_PORT + (port == CONFIG_ESPKM_HUMAN_PORT ? 1 : 2);
     cfg.httpd.stack_size = 16384;
     cfg.httpd.max_open_sockets = 1;
     cfg.httpd.max_uri_handlers = 1;

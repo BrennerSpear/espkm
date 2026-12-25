@@ -3,7 +3,7 @@
 #include <math.h>
 #include <string.h>
 
-// Both descriptors are identical to scripts/usb-gadget.sh. Two interfaces,
+// Two interfaces,
 // no report IDs, even when macOS switches interface zero into boot protocol.
 const uint8_t pk_keyboard_descriptor[63] = {
     0x05,0x01,0x09,0x06,0xa1,0x01,0x05,0x07,0x19,0xe0,0x29,0xe7,0x15,0x00,0x25,0x01,

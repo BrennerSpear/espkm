@@ -9,7 +9,7 @@ const source = page.match(/<script>([\s\S]*?)<\/script>/)[1];
 const b64 = (bytes) => Buffer.from(bytes).toString("base64url");
 const raw = (s) => Buffer.from(s, "base64url");
 const boot = b64(randomBytes(32));
-const rp = "pikm.test";
+const rp = "espkm.test";
 
 async function flow(mode) {
   // Direct enrollment repeats the fixed vector from the C interoperability test.
@@ -18,7 +18,7 @@ async function flow(mode) {
   const password = direct ? "correct-Horse-battery-staple-42!" : "synthetic-only \\A!0 $%~";
   const id = direct ? sequence(160, 16) : randomBytes(48);
   const prf = direct ? sequence(0, 32) : randomBytes(32);
-  const derived = Buffer.from(hkdfSync("sha256", prf, Buffer.alloc(0), "pikm-vault-v1/aes-256-gcm", 32));
+  const derived = Buffer.from(hkdfSync("sha256", prf, Buffer.alloc(0), "espkm-vault-v1/aes-256-gcm", 32));
   const results = [];
   const fields = new Map();
   const requests = [];
@@ -43,7 +43,7 @@ async function flow(mode) {
       response: {
         clientDataJSON: randomBytes(30), attestationObject: randomBytes(50),
         authenticatorData: randomBytes(37), signature: randomBytes(70),
-        userHandle: Buffer.from("pikm"),
+        userHandle: Buffer.from("espkm"),
       },
       getClientExtensionResults() {
         if (mode === "unsupported") return {};
@@ -62,7 +62,8 @@ async function flow(mode) {
       data = { configured, has_bootstrap_token: !configured, hid_ready, mac_state };
     } else if (path === "/api/enroll/options") {
       data = { options: {
-        challenge: b64(randomBytes(40)), user: { id: b64(Buffer.from("pikm")) }, rp: { id: rp },
+        challenge: b64(randomBytes(40)), rp: { id: rp, name: "ESPKM" },
+        user: { id: "ZXNwa20", name: "espkm", displayName: "ESPKM" },
         excludeCredentials: [], authenticatorSelection: { userVerification: "required" },
       } };
     } else if (path === "/api/enroll") {
@@ -118,7 +119,7 @@ async function flow(mode) {
   assert.equal(registration.credential.rawId, b64(id));
   assert.equal(ceremonies.length, mode === "fallback" ? 2 : 1);
   assert.equal(ceremonies[0].request.authenticatorSelection.userVerification, "required");
-  assert.equal(Buffer.from(ceremonies[0].request.user.id).toString(), "pikm");
+  assert.equal(Buffer.from(ceremonies[0].request.user.id).toString(), "espkm");
   if (mode === "fallback") {
     const fallback = ceremonies[1].request;
     assert.equal(fallback.rpId, rp);
@@ -132,8 +133,8 @@ async function flow(mode) {
   const iv = raw(registration.encrypted_secret.iv);
   assert.equal(iv.length, 12);
   if (direct) {
-    assert.equal(ct.toString("hex"), "24660927916d1029615b43cb017583feba6182a1d4e5ed56cc35f47bccb134e6"
-      + "e7d0cbca859338670d161e1b41467141");
+    assert.equal(ct.toString("hex"), "4b322fa4f3cc6306e2d3320181ffd1738e5ae48f9a76b7cb1c599144a83e8399"
+      + "304f5f0497c86f51f01bd58f819c6559");
   }
   const decrypt = createDecipheriv("aes-256-gcm", derived, iv);
   decrypt.setAAD(id);
@@ -172,7 +173,7 @@ async function flow(mode) {
   assert.deepEqual(actions.map(r => r.body.allow_unknown), [true, true, undefined, undefined]);
   for (const { body } of actions.filter(r => r.path === "/api/unlock")) {
     assert.equal(body.key_b64, b64(derived));
-    assert.equal(body.credential.response.userHandle, b64(Buffer.from("pikm")));
+    assert.equal(body.credential.response.userHandle, b64(Buffer.from("espkm")));
   }
   mac_state = "unlocked";
   await refresh();
@@ -181,7 +182,7 @@ async function flow(mode) {
   assert.deepEqual(Object.keys(lockRequest.body), ["credential"]);
   assert.equal(ceremonies.at(-1).request.extensions, undefined);
   for (const { request } of ceremonies.slice(0, -1)) {
-    assert.equal(Buffer.from(request.extensions.prf.eval.first).toString(), "pikm-vault-v1");
+    assert.equal(Buffer.from(request.extensions.prf.eval.first).toString(), "espkm-vault-v1");
   }
   for (const { body, path } of requests) {
     const wire = JSON.stringify(body ?? {});

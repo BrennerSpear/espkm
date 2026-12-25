@@ -62,22 +62,22 @@ class Machine:
     def __init__(self, directory: Path, build: Path):
         config = (build / "sdkconfig").read_text().splitlines()
         if (
-            "CONFIG_PIKM_ANT_SWITCH_GPIO=-1" not in config
-            or "CONFIG_PIKM_LED_GPIO=21" not in config
+            "CONFIG_ESPKM_ANT_SWITCH_GPIO=-1" not in config
+            or "CONFIG_ESPKM_LED_GPIO=21" not in config
             or "CONFIG_SPIRAM_MODE_QUAD=y" in config
         ):
             raise ValueError("Wrong XIAO ESP32S3 antenna, LED or PSRAM configuration")
         if not all(
             f"CONFIG_{flag}=y" in config
             for flag in (
-                "PIKM_HID_MOCK",
+                "ESPKM_HID_MOCK",
                 "ETH_USE_OPENETH",
                 "NVS_ENCRYPTION",
                 "IDF_TARGET_ESP32S3",
                 "ESPTOOLPY_FLASHSIZE_8MB",
                 "ESPTOOLPY_FLASHMODE_DIO",
-                "PIKM_BOARD_XIAO_ESP32S3",
-                "PIKM_LED_ACTIVE_LOW",
+                "ESPKM_BOARD_XIAO_ESP32S3",
+                "ESPKM_LED_ACTIVE_LOW",
                 "SPIRAM",
                 "SPIRAM_MODE_OCT",
                 "SPIRAM_SPEED_80M",
@@ -87,7 +87,7 @@ class Machine:
         self.directory = directory
         self.flash = directory / "flash.bin"
         self.efuse = directory / "efuse.bin"
-        self.app = build / "pikm.bin"
+        self.app = build / "espkm.bin"
         self.qmp = directory / "monitor.sock"
         self.cert, self.key = certificate()
         self.hmac = secrets.token_bytes(32)
@@ -191,25 +191,25 @@ class Machine:
                     assert "return" in reply, reply
         assert self.ready.wait(25) and self.process.poll() is None
         assert any(BOARD_READY in line for line in self.lines[start:])
-        assert any("PiKM ready" in line for line in self.lines[start:])
+        assert any("ESPKM ready" in line for line in self.lines[start:])
 
     def _uart(self):
         for data in self.process.stdout:
             line = data.decode(errors="replace").strip()
             self.lines.append(line)
-            if os.environ.get("PIKM_TEST_UART"):
+            if os.environ.get("ESPKM_TEST_UART"):
                 print(line, flush=True)
-            if "PIKM_HID " in line:
-                frame = json.loads(line.split("PIKM_HID ", 1)[1])
+            if "ESPKM_HID " in line:
+                frame = json.loads(line.split("ESPKM_HID ", 1)[1])
                 self.frames.append(frame)
                 if frame["hex"] == "0200000000000000":
                     self.wake.set()
-            if "PIKM_HEAP " in line:
-                path, *values = line.split("PIKM_HEAP ")[1].split()
+            if "ESPKM_HEAP " in line:
+                path, *values = line.split("ESPKM_HEAP ")[1].split()
                 self.metrics[path].put({k: int(v) for k, v in (item.split("=") for item in values)})
-            if "PiKM ready" in line:
+            if "ESPKM ready" in line:
                 self.ready.set()
-            if "PIKM_ENROLL_COMMIT" in line:
+            if "ESPKM_ENROLL_COMMIT" in line:
                 self.committing.set()
             if "abort() was called" in line or "Guru Meditation" in line or "Rebooting..." in line:
                 self.ready.set()
@@ -263,7 +263,7 @@ class Machine:
         if (
             not self.ready.wait(25)
             or not any(BOARD_READY in s for s in self.lines)
-            or not any("PiKM ready" in s for s in self.lines)
+            or not any("ESPKM ready" in s for s in self.lines)
         ):
             self.__exit__(None, None, None)
             raise RuntimeError("QEMU did not boot:\n" + "\n".join(self.lines[-30:]))
@@ -281,6 +281,6 @@ class Machine:
         self.process.stdout.close()
         self.process.stdin.close()
         self.process = None
-        trace = "\n".join(line for line in self.lines if "PIKM_HID " not in line)
+        trace = "\n".join(line for line in self.lines if "ESPKM_HID " not in line)
         if any(secret in trace for secret in self.secrets):
             raise AssertionError("A synthetic secret appeared in a non-HID UART message")

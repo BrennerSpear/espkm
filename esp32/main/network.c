@@ -10,15 +10,15 @@
 #include "lwip/ip.h"
 #include "lwip/sockets.h"
 #include "mbedtls/platform_util.h"
-#include "pikm_lwip.h"
+#include "espkm_lwip.h"
 
-#if CONFIG_PIKM_HID_MOCK
+#if CONFIG_ESPKM_HID_MOCK
 #include "esp_eth.h"
 #include "esp_eth_mac_openeth.h"
 #else
 #include "esp_wifi.h"
 #endif
-#if CONFIG_PIKM_TAILSCALE_MICROLINK
+#if CONFIG_ESPKM_TAILSCALE_MICROLINK
 #include "esp_netif_sntp.h"
 #include "esp_psram.h"
 #include "microlink.h"
@@ -43,7 +43,7 @@ static void ip_event(void *arg, esp_event_base_t base, int32_t code, void *data)
     xEventGroupSetBits(connected, GOT_IP);
 }
 
-#if CONFIG_PIKM_HID_MOCK
+#if CONFIG_ESPKM_HID_MOCK
 static esp_err_t connect_net(nvs_handle_t factory)
 {
     esp_netif_config_t net = ESP_NETIF_DEFAULT_ETH();
@@ -102,7 +102,7 @@ static esp_err_t connect_net(nvs_handle_t factory)
 
 esp_err_t network_start(nvs_handle_t factory)
 {
-#if !CONFIG_PIKM_TAILSCALE_MICROLINK
+#if !CONFIG_ESPKM_TAILSCALE_MICROLINK
     char ip[16];
     size_t n = sizeof(ip);
     ESP_RETURN_ON_ERROR(nvs_get_str(factory, "router", ip, &n), TAG, "router");
@@ -116,7 +116,7 @@ esp_err_t network_start(nvs_handle_t factory)
     if (!connected) return ESP_ERR_NO_MEM;
     ESP_RETURN_ON_ERROR(connect_net(factory), TAG, "connect");
     xEventGroupWaitBits(connected, GOT_IP, pdFALSE, pdTRUE, portMAX_DELAY);
-#if CONFIG_PIKM_TAILSCALE_MICROLINK
+#if CONFIG_ESPKM_TAILSCALE_MICROLINK
     if (esp_psram_get_size() < 8 * 1024 * 1024) return ESP_ERR_NO_MEM;
     size_t len = sizeof(ml_key);
     ESP_RETURN_ON_ERROR(nvs_get_str(factory, "ml_key", ml_key, &len), TAG, "missing node key");
@@ -138,7 +138,7 @@ esp_err_t network_start(nvs_handle_t factory)
 
 static bool permitted(uint32_t source, uint32_t dest)
 {
-#if CONFIG_PIKM_TAILSCALE_MICROLINK
+#if CONFIG_ESPKM_TAILSCALE_MICROLINK
     return ml && microlink_is_connected(ml) && (ntohl(source) >> 22) == 0x191 &&
            ntohl(dest) == microlink_get_vpn_ip(ml);
 #else
@@ -146,11 +146,11 @@ static bool permitted(uint32_t source, uint32_t dest)
 #endif
 }
 
-err_t pikm_tcp_input(u16_t port)
+err_t espkm_tcp_input(u16_t port)
 {
-    if (port != CONFIG_PIKM_HUMAN_PORT && port != CONFIG_PIKM_AGENT_PORT) return ERR_OK;
+    if (port != CONFIG_ESPKM_HUMAN_PORT && port != CONFIG_ESPKM_AGENT_PORT) return ERR_OK;
     if (!IP_IS_V4(ip_current_src_addr()) || !IP_IS_V4(ip_current_dest_addr())) return ERR_ABRT;
-#if CONFIG_PIKM_TAILSCALE_MICROLINK
+#if CONFIG_ESPKM_TAILSCALE_MICROLINK
     // Reject a direct packet from Wi-Fi even if it targets the VPN address.
     const struct netif *in = ip_current_input_netif();
     if (!in || in->name[0] != 'w' || in->name[1] != 'g') return ERR_ABRT;

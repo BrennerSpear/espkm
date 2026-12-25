@@ -86,7 +86,7 @@ class CaseTests(unittest.TestCase):
         self.assertIn(spec["lock"]["status"], ("selected", "measured"))
         fw = spec["firmware"]
         self.assertEqual((fw["flash_mb"], fw["psram_mb"], fw["psram_mode"]), (8, 8, "octal"))
-        self.assertEqual(fw["rp_host"], "pikm-esp32.tail035de9.ts.net")
+        self.assertEqual(fw["rp_host"], "espkm-esp32.tail035de9.ts.net")
         self.assertEqual(fw["led"], {"type": "gpio", "gpio": 21, "active_low": True})
         self.assertTrue(fw["uart0_exposed"])
         board = design.resolve()["board"]
@@ -279,7 +279,7 @@ class CaseTests(unittest.TestCase):
         self.assertGreaterEqual(report["fit"]["clear_aperture_center_height_mm"], 7.5)
         expected = {mesh["file"] for mesh in report["meshes"]}
         self.assertEqual(len(expected), 3)
-        with ZipFile(ROOT / ("pikm-" + report["preset"] + "-stl.zip")) as archive:
+        with ZipFile(ROOT / ("espkm-" + report["preset"] + "-stl.zip")) as archive:
             self.assertEqual(set(archive.namelist()), expected)
             for mesh in report["meshes"]:
                 path = ROOT / mesh["file"]

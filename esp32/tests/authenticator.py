@@ -1,4 +1,4 @@
-"""Independent P-256 + PRF authenticator for the PiKM wire protocol."""
+"""Independent P-256 + PRF authenticator for the ESPKM wire protocol."""
 
 from __future__ import annotations
 
@@ -6,14 +6,8 @@ import base64
 import hashlib
 import hmac
 import json
-import os
 import secrets
 import struct
-import sys
-from contextlib import nullcontext
-from pathlib import Path
-from types import SimpleNamespace
-from unittest.mock import patch
 
 import cbor2
 from cryptography.hazmat.primitives import hashes
@@ -21,15 +15,9 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
-sys.dont_write_bytecode = True
-# The independent Pi HID oracle lives in the sibling PiKM checkout.
-PIKM_ROOT = Path(os.environ.get("PIKM_ROOT", Path(__file__).resolve().parents[3] / "pikm"))
-sys.path.insert(0, str(PIKM_ROOT / "src"))
-from pikm import hid
-
-RP = "pikm.test"
+RP = "espkm.test"
 ORIGIN = f"https://{RP}"
-INFO = b"pikm-vault-v1/aes-256-gcm"
+INFO = b"espkm-vault-v1/aes-256-gcm"
 
 
 def enc(value: bytes) -> str:
@@ -57,7 +45,7 @@ class Phone:
 
     @property
     def prf(self):
-        salt = hashlib.sha256(b"WebAuthn PRF\x00pikm-vault-v1").digest()
+        salt = hashlib.sha256(b"WebAuthn PRF\x00espkm-vault-v1").digest()
         return hmac.digest(self.seed, salt, "sha256")
 
     @property
@@ -124,16 +112,3 @@ class Phone:
         return self.envelope(
             client, authenticatorData=enc(auth), signature=enc(sig), userHandle=None
         )
-
-
-def pi_hid(action, *args):
-    """Capture the original Pi implementation's reports and timing. Never access USB."""
-    frames, delays = [], []
-    with (
-        patch.object(hid, "_device", return_value=nullcontext(1)),
-        patch.object(hid, "time", SimpleNamespace(sleep=delays.append)),
-        patch.object(hid, "_write", side_effect=lambda fd, data, **kw: frames.append(data)),
-    ):
-        device = hid.PointerHID() if action == "click" else hid.KeyboardHID()
-        getattr(device, action)(*args)
-    return frames, [round(t * 1000) for t in delays]

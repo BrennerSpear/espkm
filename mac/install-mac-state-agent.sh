@@ -2,17 +2,17 @@
 set -euo pipefail
 
 if [[ $# -ne 1 ]]; then
-    echo "Usage: $0 https://<pi-name>.<tailnet>.ts.net:8443" >&2
+    echo "Usage: $0 https://espkm.tailnet.ts.net:8443" >&2
     exit 1
 fi
 
 url=$1
 repo=$(cd "$(dirname "$0")/.." && pwd)
-dest="$HOME/.local/share/pikm/pikm-state-agent.py"
-plist="$HOME/Library/LaunchAgents/com.pikm.state-agent.plist"
+dest="$HOME/.local/share/espkm/espkm-state-agent.py"
+plist="$HOME/Library/LaunchAgents/com.espkm.state-agent.plist"
 
-install -d -m 0700 "$HOME/.local/share/pikm" "$HOME/Library/LaunchAgents"
-install -m 0755 "$repo/mac/pikm-state-agent.py" "$dest"
+install -d -m 0700 "$HOME/.local/share/espkm" "$HOME/Library/LaunchAgents"
+install -m 0755 "$repo/mac/espkm-state-agent.py" "$dest"
 
 cat > "$plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -20,7 +20,7 @@ cat > "$plist" <<PLIST
 <plist version="1.0">
 <dict>
   <key>Label</key>
-  <string>com.pikm.state-agent</string>
+  <string>com.espkm.state-agent</string>
   <key>ProgramArguments</key>
   <array>
     <string>/usr/bin/python3</string>
@@ -28,7 +28,7 @@ cat > "$plist" <<PLIST
   </array>
   <key>EnvironmentVariables</key>
   <dict>
-    <key>PIKM_AGENT_URL</key>
+    <key>ESPKM_AGENT_URL</key>
     <string>${url}</string>
   </dict>
   <key>RunAtLoad</key>
@@ -39,6 +39,6 @@ cat > "$plist" <<PLIST
 </plist>
 PLIST
 
-launchctl bootout "gui/$(id -u)/com.pikm.state-agent" 2>/dev/null || true
+launchctl bootout "gui/$(id -u)/com.espkm.state-agent" 2>/dev/null || true
 launchctl bootstrap "gui/$(id -u)" "$plist"
-echo "Installed and started com.pikm.state-agent -> $url"
+echo "Installed and started com.espkm.state-agent -> $url"

@@ -1,12 +1,12 @@
-# PiKM Mini · XIAO ESP32S3
+# ESPKM Mini · XIAO ESP32S3
 
 A rounded twelve-sided case for the headerless **Seeed Studio XIAO ESP32S3, SKU 113991114**. USB-C is the only opening. The included antenna and its cable stay on the tray when you lift the lid.
 
-[Download the three STLs](./pikm-xiao-esp32s3-stl.zip) · [Blender scene](./pikm-esp32.blend) · [Exploded render](./renders/exploded.png) · [USB-C render](./renders/usb-port-detail.png) · [Same-scale comparison](./renders/size-comparison.png)
+[Download the three STLs](./espkm-xiao-esp32s3-stl.zip) · [Blender scene](./espkm-esp32.blend) · [Exploded render](./renders/exploded.png) · [USB-C render](./renders/usb-port-detail.png) · [Same-scale comparison](./renders/size-comparison.png)
 
 ![Studio render of the XIAO enclosure in Obsidian and Phosphor](./renders/hero.png)
 
-**48.00 × 47.92 × 12.00 mm**, 70.3% less rectangular footprint than the [88 × 88 × 17 mm Pi Zero case](../case/). The oblique flats extend slightly to clear the antenna corners. Allow 51.45 mm across the widest pair of rounded corners.
+**48.00 × 47.92 × 12.00 mm**, 70.3% less rectangular footprint than the earlier 88 × 88 × 17 mm Pi Zero case. The oblique flats extend slightly to clear the antenna corners. Allow 51.45 mm across the widest pair of rounded corners.
 
 **Digital prototype.** Place it beside the Mac mini on a nonmetallic desk. The film runs under 2.57 mm of the unshielded board edge, with 0.20 mm vertical clearance at maximum antenna thickness. It clears the shield by 1.10 mm in plan at nominal dimensions. This compact layout misses the project’s 5 mm PCB separation and direct-on-Mac antenna height targets. Verify actual fit, clip flex, Wi-Fi and temperature on the first print.
 

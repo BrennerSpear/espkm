@@ -166,7 +166,7 @@ def photograph(model, objects, out, draft):
         if save:
             # Keep the saved scene assembled, with a portable output path.
             s.render.filepath = "//renders/hero.png"
-            bpy.ops.wm.save_as_mainfile(filepath=str(out / "pikm-esp32.blend"), compress=True)
+            bpy.ops.wm.save_as_mainfile(filepath=str(out / "espkm-esp32.blend"), compress=True)
             s.render.filepath = str(folder / (name + ".png"))
         print("Photograph:", name, "framing", dx, dy, flush=True)
         bpy.ops.render.render(write_still=True)

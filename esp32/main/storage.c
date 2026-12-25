@@ -24,7 +24,7 @@ esp_err_t storage_init(nvs_handle_t *factory)
     // that path. Only read an already provisioned HMAC key; never auto-erase.
     esp_err_t err = nvs_flash_read_security_cfg_v2(scheme, &keys);
     if (err == ESP_OK && !pk_derive((const uint8_t *)&keys, sizeof(keys),
-                                    "pikm/runtime-nvs-xts/v1", (uint8_t *)&mutable_keys,
+                                    "espkm/runtime-nvs-xts/v1", (uint8_t *)&mutable_keys,
                                     sizeof(mutable_keys))) err = ESP_FAIL;
     if (err == ESP_OK) err = nvs_flash_secure_init_partition("provision", &keys);
     if (err == ESP_OK) err = nvs_flash_secure_init(&mutable_keys);
@@ -58,7 +58,7 @@ esp_err_t provision_pem(nvs_handle_t factory, const char *name, uint8_t **out, s
 
 // A single nvs_set_blob is the atomic boundary for enrollment and spending
 // the token. Only the human server task accesses this state after initialization.
-#define VAULT_MAGIC 0x504b4d01u
+#define VAULT_MAGIC 0x45535001u
 typedef struct {
     uint32_t magic;
     uint32_t spent_generation;
@@ -87,7 +87,7 @@ esp_err_t vault_init(nvs_handle_t factory, const char *rp_id)
 {
     esp_err_t err = provision_blob(factory, "boot_hash", bootstrap_hash, sizeof(bootstrap_hash));
     if (err == ESP_OK) err = nvs_get_u32(factory, "boot_gen", &generation);
-    if (err == ESP_OK) err = nvs_open("pikm", NVS_READWRITE, &handle);
+    if (err == ESP_OK) err = nvs_open("espkm", NVS_READWRITE, &handle);
     if (err != ESP_OK) return err;
     size_t n = sizeof(vault);
     uint8_t hash[32];
@@ -149,9 +149,9 @@ esp_err_t vault_add(const char *token, const pk_entry *entry)
         vault_find(entry->passkey.id, entry->passkey.id_len)) return ESP_ERR_INVALID_ARG;
     vault.entries[vault.count++] = *entry;
     vault.spent_generation = generation;
-#if CONFIG_PIKM_HID_MOCK
+#if CONFIG_ESPKM_HID_MOCK
     // Synchronize the power-loss fixture with the NVS transaction, without a test route.
-    puts("PIKM_ENROLL_COMMIT");
+    puts("ESPKM_ENROLL_COMMIT");
     fflush(stdout);
 #endif
     return save();

@@ -20,7 +20,7 @@ static void wait_ms(unsigned ms)
     vTaskDelay(pdMS_TO_TICKS(ms));
 }
 
-#if CONFIG_PIKM_HID_MOCK
+#if CONFIG_ESPKM_HID_MOCK
 // Only the QEMU UART receives the structured trace. No network inspection endpoint.
 static bool send_frame(pk_device device, const uint8_t *frame, size_t n, unsigned timeout_ms)
 {
@@ -28,10 +28,10 @@ static bool send_frame(pk_device device, const uint8_t *frame, size_t n, unsigne
     char hex[17] = {0};
     for (size_t i = 0; i < n; i++) snprintf(hex + 2 * i, 3, "%02x", frame[i]);
     if (device == PK_KEYBOARD) {
-        printf("PIKM_HID {\"device\":\"keyboard\",\"hex\":\"%s\",\"modifier\":%u,\"key\":%u}\n",
+        printf("ESPKM_HID {\"device\":\"keyboard\",\"hex\":\"%s\",\"modifier\":%u,\"key\":%u}\n",
                hex, frame[0], frame[2]);
     } else {
-        printf("PIKM_HID {\"device\":\"pointer\",\"hex\":\"%s\",\"buttons\":%u,\"x\":%u,\"y\":%u}\n",
+        printf("ESPKM_HID {\"device\":\"pointer\",\"hex\":\"%s\",\"buttons\":%u,\"x\":%u,\"y\":%u}\n",
                hex, frame[0], frame[1] | (frame[2] << 8), frame[3] | (frame[4] << 8));
     }
     fflush(stdout);
@@ -105,7 +105,7 @@ esp_err_t hid_start(void)
 {
     gate = xSemaphoreCreateMutex();
     if (!gate) return ESP_ERR_NO_MEM;
-#if CONFIG_PIKM_HID_MOCK
+#if CONFIG_ESPKM_HID_MOCK
     return ESP_OK;
 #else
     uint8_t mac[6];

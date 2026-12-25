@@ -20,7 +20,7 @@
       "non_manifold_vertices": 0,
       "degenerate_faces": 0,
       "non_adjacent_intersections": 0,
-      "sha256": "37f2fa42d3aa423d29a4e6ac6cbf71c7105b9c0aca0481e3f00dc3583f299dc7"
+      "sha256": "a40f5f80a9ad6ce1430a3ac4e37ce0047c6f4ee6c4493a19c3b082bf275e5207"
     },
     {
       "file": "02-outer-shell-obsidian.stl",
@@ -41,7 +41,7 @@
       "non_manifold_vertices": 0,
       "degenerate_faces": 0,
       "non_adjacent_intersections": 0,
-      "sha256": "53ac91e789d56b63c1c1bda60ba7e968222f63c5958964dfa6a69c036fa0da49"
+      "sha256": "ae5d53a23752db28b069750a4c3196a523d00ecc294de39538fcf17b27042011"
     },
     {
       "file": "03-medallion-phosphor.stl",
@@ -62,7 +62,7 @@
       "non_manifold_vertices": 0,
       "degenerate_faces": 0,
       "non_adjacent_intersections": 0,
-      "sha256": "1d68db7d3886c78de02968e9e2a192ba5b7958ba4906237c4be34711ded00dea"
+      "sha256": "5d45b49fadf784669166aabf292f7cb09df79a9158f604575084f97ad72e15da"
     }
   ],
   "fit": {

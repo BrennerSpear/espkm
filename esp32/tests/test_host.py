@@ -4,18 +4,18 @@ import ctypes as c
 import hashlib
 import hmac
 import math
-import re
 import secrets
 import struct
 import unittest
 from pathlib import Path
 
 import cbor2
-from authenticator import INFO, ORIGIN, PIKM_ROOT, RP, Phone, dec, enc, pi_hid
+from authenticator import INFO, ORIGIN, RP, Phone, dec, enc
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from hid_reference import DESCRIPTORS, expected_hid
 
 ROOT = Path(__file__).resolve().parents[1]
-LIB = c.CDLL(str(ROOT / "build-host/pikm_host.so"))
+LIB = c.CDLL(str(ROOT / "build-host/espkm_host.so"))
 P, N, B, U8, U32, U64 = c.c_void_p, c.c_size_t, c.c_bool, c.c_uint8, c.c_uint32, c.c_uint64
 ref = c.byref
 
@@ -93,13 +93,13 @@ class CryptoTests(unittest.TestCase):
         material, credential, iv = bytes(range(32)), bytes(range(160, 176)), bytes(range(16, 28))
         plaintext = b"correct-Horse-battery-staple-42!"
         expected = bytes.fromhex(
-            "24660927916d1029615b43cb017583feba6182a1d4e5ed56cc35f47bccb134e6"
-            "e7d0cbca859338670d161e1b41467141"
+            "4b322fa4f3cc6306e2d3320181ffd1738e5ae48f9a76b7cb1c599144a83e8399"
+            "304f5f0497c86f51f01bd58f819c6559"
         )
         key = (U8 * 32)()
         self.assertTrue(derive(material, len(material), INFO, key, len(key)))
         self.assertEqual(
-            bytes(key).hex(), "bc2b6c707babb87205cbe4faad01898e0e3741f1ba048365d633dc8bded9ac0c"
+            bytes(key).hex(), "f307b3fb1e02f885d1d39d79ca86651c78404fe1149ab831bc0ba785ec393392"
         )
         self.assertTrue(seal(key, credential, 16, iv, plaintext, len(plaintext), ref(self.out)))
         self.assertEqual(bytes(self.out.ciphertext[: self.out.size]), expected)
@@ -172,7 +172,7 @@ class ChallengeTests(unittest.TestCase):
     def valid(self, challenge, *, origin=None, action=b"unlock", now=100, spend=False):
         return check(ref(self.state), origin or self.origin, action, now, challenge, spend)
 
-    def test_pi_wire_format_and_expiry(self):
+    def test_wire_format_and_expiry(self):
         challenge = self.mint()
         body = (1).to_bytes(16, "big") + struct.pack(">Q", 400)
         message = b"\0".join((body, b"unlock", self.origin))
@@ -186,9 +186,9 @@ class ChallengeTests(unittest.TestCase):
         self.state.key[:] = b"\x0b" * 32
         out = (U8 * 40)()
         for action, mac in (
-            (b"unlock", "c3e2081665793938ef56709f55f945e5"),
-            (b"lock", "f74809f82963caee998da888c09d1871"),
-            (b"enroll", "71a335245fb6df6cba08f3df9c2d5887"),
+            (b"unlock", "d37368468185209c084ab2c40fad983f"),
+            (b"lock", "a97cc10d43984782cd42cec440d0733f"),
+            (b"enroll", "5e0bb0b0dc5c3899d6ff1e7093118236"),
         ):
             nonce = bytes(range(48, 64))
             self.assertTrue(issue(ref(self.state), self.origin, action, 700, nonce, out))
@@ -375,18 +375,17 @@ class ReportTests(unittest.TestCase):
         self.io = HidIO(SEND(send), WAIT(self.delays.append))
 
     def compare(self, action, *args):
-        expected, delays = pi_hid(action, *args)
+        expected, delays = expected_hid(action, *args)
         self.assertEqual(self.frames, [(int(action == "click"), data) for data in expected])
         self.assertEqual(self.delays, delays)
         self.frames.clear()
         self.delays.clear()
 
     def test_both_usb_descriptors(self):
-        script = (PIKM_ROOT / "scripts/usb-gadget.sh").read_text()
-        expected = re.findall(r"<<'HEX'\n(.*?)\nHEX", script, re.DOTALL)
-        self.assertEqual(len(expected), 2)
-        for name, hex_text in zip(("keyboard", "pointer"), expected, strict=True):
-            raw = bytes.fromhex(hex_text)
+        self.assertEqual(
+            {name: len(raw) for name, raw in DESCRIPTORS.items()}, {"keyboard": 63, "pointer": 58}
+        )
+        for name, raw in DESCRIPTORS.items():
             self.assertEqual(bytes((U8 * len(raw)).in_dll(LIB, f"pk_{name}_descriptor")), raw)
 
     def test_printable_ascii_enter_wake_lock(self):

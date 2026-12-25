@@ -10,8 +10,9 @@ import time
 from contextlib import closing
 from pathlib import Path
 
-from authenticator import Phone, enc, pi_hid
+from authenticator import Phone, enc
 from e2e_qemu import OK, PASSWORD, Client, frames
+from hid_reference import expected_hid
 from qemu_machine import ROOT, Machine
 from tools.provision import RUNTIME_OFFSET, RUNTIME_SIZE
 
@@ -51,7 +52,7 @@ def recovery(vm, phone):
             opts = web.options("lock")
             assert opts["allowCredentials"] == [{"id": enc(phone.id), "type": "public-key"}]
             assert web.request("/api/lock", {"credential": phone.get(opts["challenge"])}) == OK
-            assert frames(vm, "keyboard") == pi_hid("lock")[0]
+            assert frames(vm, "keyboard") == expected_hid("lock")[0]
         else:
             assert web.enroll_options()["excludeCredentials"] == []
             assert web.options("lock")["allowCredentials"] == []
@@ -68,7 +69,7 @@ def exercise(vm, trials):
     baseline = vm.flash.read_bytes()
     duration, _ = interrupt(vm, phone, None)
     print(f"Calibrated {duration * 1000:.1f} ms from pre-commit trace to response")
-    rng = random.Random(0x50494B4D)
+    rng = random.Random("ESPKM")
     # Bracket the seeded interruptions with an immediate cut and a cut as
     # soon as the reply arrives. Scheduling jitter can exceed the calibration.
     samples = [0.0, 10.0] + [duration * rng.random() ** 2 for _ in range(trials - 2)]
@@ -102,7 +103,7 @@ def main():
     args = parser.parse_args()
     if args.trials < 2 or not __debug__:
         parser.error("Requires at least two trials and enabled Python assertions")
-    with tempfile.TemporaryDirectory(prefix="pikm-cuts-") as td:
+    with tempfile.TemporaryDirectory(prefix="espkm-cuts-") as td:
         exercise(Machine(Path(td), args.build.resolve()), args.trials)
 
 

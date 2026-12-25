@@ -21,7 +21,7 @@
     "usb_vid": "0x303A",
     "usb_pid": "0x4008",
     "uart0_exposed": true,
-    "rp_host": "pikm-esp32.tail035de9.ts.net"
+    "rp_host": "espkm-esp32.tail035de9.ts.net"
   },
   "lock": {
     "status": "selected",

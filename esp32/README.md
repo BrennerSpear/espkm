@@ -1,8 +1,8 @@
-# PiKM on the Seeed Studio XIAO ESP32S3
+# ESPKM on the Seeed Studio XIAO ESP32S3
 
 This is a separate ESP-IDF firmware target. It presents a boot keyboard and an absolute pointer on the same native USB-C port. A verified passkey authorizes each keyboard action. A separately provisioned bearer token can click and report Mac state.
 
-**Hardware validation is pending.** Use synthetic credentials until the [physical smoke test](BRINGUP_SMOKE_TEST.md) passes. PiKM types into the focused field. It cannot determine focus or confirm that a login succeeded. Keep both HTTPS ports private.
+**Hardware validation is pending.** Use synthetic credentials until the [physical smoke test](BRINGUP_SMOKE_TEST.md) passes. ESPKM types into the focused field. It cannot determine focus or confirm that a login succeeded. Keep both HTTPS ports private.
 
 ## Board and build profiles
 
@@ -14,7 +14,7 @@ The default is the standard [Seeed Studio XIAO ESP32S3](https://wiki.seeedstudio
 | --- | --- |
 | Flash | 8 MiB QIO, 80 MHz on hardware |
 | PSRAM | 8 MiB octal (OPI), 80 MHz, capacity checked at boot |
-| Antenna | Supplied U.FL FPC, no RF switch, `CONFIG_PIKM_ANT_SWITCH_GPIO=-1`. GPIO38 stays untouched. |
+| Antenna | Supplied U.FL FPC, no RF switch, `CONFIG_ESPKM_ANT_SWITCH_GPIO=-1`. GPIO38 stays untouched. |
 | Orange user LED | GPIO21 active-low, HIGH during initialization and LOW after both HTTPS listeners start |
 | UART0 | TX GPIO43 (D6) and RX GPIO44 (D7), consoles disabled on hardware |
 | Native USB OTG | D− GPIO19, D+ GPIO20, fixed by the internal PHY. TinyUSB VID:PID `303a:4008` |
@@ -22,7 +22,7 @@ The default is the standard [Seeed Studio XIAO ESP32S3](https://wiki.seeedstudio
 
 [Startup](main/main.c) preloads the inactive LED level before enabling output. The orange LED indicates that both servers started. Check the phone’s HID status and the Mac’s USB inventory separately. The LED cannot confirm USB enumeration, current connectivity or login success.
 
-For another ESP32-S3, disable `PIKM_BOARD_XIAO_ESP32S3` in [Kconfig](main/Kconfig.projbuild), select the actual flash and PSRAM settings in IDF, check [partitions.csv](partitions.csv), and set the LED pin and polarity. Use `-1` for no discrete LED. Boards need an exposed native OTG port. A USB-to-UART bridge cannot carry these HID reports. A board with an RF switch would also need board-specific startup code.
+For another ESP32-S3, disable `ESPKM_BOARD_XIAO_ESP32S3` in [Kconfig](main/Kconfig.projbuild), select the actual flash and PSRAM settings in IDF, check [partitions.csv](partitions.csv), and set the LED pin and polarity. Use `-1` for no discrete LED. Boards need an exposed native OTG port. A USB-to-UART bridge cannot carry these HID reports. A board with an RF switch would also need board-specific startup code.
 
 ## Build and test
 
@@ -59,7 +59,7 @@ python -u tests/e2e_qemu.py --stress
 python -u tests/test_power_loss.py
 ```
 
-The host tests compile the firmware’s C crypto, WebAuthn and report code against IDF’s Mbed TLS. They compare with Python cryptography, fixed vectors and [PiKM’s actual HID implementation](../src/pikm/hid.py) without opening a USB device. The phone test runs the embedded JavaScript with real WebCrypto and synthetic WebAuthn and DOM objects, including the second-prompt PRF path.
+The host tests compile the firmware’s C crypto, WebAuthn and report code against IDF’s Mbed TLS. They compare with Python cryptography, fixed vectors and an [independent USB report and timing fixture](tests/hid_reference.py) without opening a USB device. The phone test runs the embedded JavaScript with real WebCrypto and synthetic WebAuthn and DOM objects, including the second-prompt PRF path.
 
 The profile check inspects the generated settings, partition tables, linked symbols and USB device and interface descriptors. It also invokes the Xtensa preprocessor on twelve deliberately incompatible configurations, including a GPIO38 RF switch, incorrect LED polarity and quad PSRAM, to verify that the firmware rejects them.
 
@@ -69,11 +69,11 @@ The separate power-loss test kills its own emulator at the enrollment pre-commit
 
 ### Verified on the emulator
 
-The reference run passed 22 C interoperability tests, three offline provisioning tests and all three phone scenarios. The S3 binary served verified TLS 1.2 on both ports, rejected plain HTTP and preserved the vault across process restart, QMP reset and app-only reflash. The trace matched all 36 keyboard frames for the short unlock and all 21 pointer frames. During the 200-character unlock, 106 attempted clicks received HTTP 423. The rate-limit test then received HTTP 429 without an extra report.
+The 2026-12-25 run passed 23 host tests, four offline provisioning tests and all three phone scenarios. The S3 binary served verified TLS 1.2 on both ports, rejected plain HTTP and preserved the vault across process restart, QMP reset and app-only reflash. The trace matched all 38 keyboard frames for the short unlock and all 21 pointer frames. During the 200-character unlock, 107 attempted clicks received HTTP 423. The rate-limit test then received HTTP 429 without an extra report.
 
-Free internal heap held at 244,215 bytes across 200 rejected signatures. The internal heap low-water mark was 203,264 bytes during that boot. Of 20 power cuts, 13 left the registration committed and seven rolled back. Five rolled back after flash had changed. All 12 acknowledged enrollments survived and no trial split the credential from its token state. Counts and heap values vary with emulator timing.
+Free internal heap held at 244,203 bytes across 200 rejected signatures. The internal heap low-water mark was 203,264 bytes during that boot. Of 20 power cuts, three left the registration committed and 17 rolled back. Eight rolled back after flash had changed. Both acknowledged enrollments survived and no trial split the credential from its token state. Counts and heap values vary with emulator timing.
 
-**Never flash the QEMU build.** `CONFIG_PIKM_HID_MOCK=y` logs every synthetic keystroke as a `PIKM_HID` UART frame with hex and decoded fields. It also logs heap measurements. There is no network inspection endpoint. QEMU uses DIO because the tested S3 flash model failed to latch the QIO enable bit before app startup. All three hardware profiles use QIO. The emulator cannot verify physical USB, the orange LED or Wi-Fi reception with the FPC antenna installed.
+**Never flash the QEMU build.** `CONFIG_ESPKM_HID_MOCK=y` logs every synthetic keystroke as an `ESPKM_HID` UART frame with hex and decoded fields. It also logs heap measurements. There is no network inspection endpoint. QEMU uses DIO because the tested S3 flash model failed to latch the QIO enable bit before app startup. All three hardware profiles use QIO. The emulator cannot verify physical USB, the orange LED or Wi-Fi reception with the FPC antenna installed.
 
 For hardware builds, check `CONFIG_ESPTOOLPY_FLASHMODE_QIO=y` in the generated `sdkconfig`. Seeing `--flash_mode dio` in the generated flash arguments is expected. [ESP-IDF starts the bootloader in DIO and switches to QIO during initialization](https://github.com/espressif/esp-idf/blob/v5.5.7/components/esptool_py/Kconfig.projbuild#L76-L83).
 
@@ -93,7 +93,7 @@ The optional [MicroLink v2.3.0](https://github.com/CamM2325/microlink/tree/v2.3.
 git clone --depth 1 --branch v2.3.0 https://github.com/CamM2325/microlink.git \
   "$HOME/esp/microlink-v2.3.0"
 test "$(git -C "$HOME/esp/microlink-v2.3.0" rev-parse HEAD)" = b454b160c47c33d2c59f0230964bfbda0a409945
-PIKM_MICROLINK_DIR="$HOME/esp/microlink-v2.3.0" idf.py -B build-microlink \
+ESPKM_MICROLINK_DIR="$HOME/esp/microlink-v2.3.0" idf.py -B build-microlink \
   -D SDKCONFIG="$PWD/build-microlink/sdkconfig" \
   -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.prod.defaults;sdkconfig.microlink.defaults' build
 python tests/check_profiles.py --secure --microlink
@@ -107,20 +107,26 @@ The firmware checks the configured private router source address in lwIP before 
 
 Resolve the hostname and verify the certificate on the phone before enrollment. Advertising a subnet route does not give the board its own MagicDNS name or [Tailscale machine certificate](https://tailscale.com/docs/how-to/set-up-https-certificates). Treat a proposed `.ts.net` hostname as provisional until its DNS and certificate ownership are established. Changing the RP hostname requires new passkeys.
 
-**MicroLink is experimental.** `CONFIG_PIKM_TAILSCALE_MICROLINK` joins the tailnet directly using an encrypted, separately provisioned node auth key. Configure a narrowly tagged node, restrict peers and ACLs, and point private DNS at the node’s VPN IPv4. The integration waits for SNTP and a connected node. It requires verified DERP and control-plane TLS, packet filtering and the WireGuard interface. It disables the component’s configuration web server and subnet routing. It still needs the HTTPS certificate, Wi-Fi and outbound connectivity. It compiled against the pinned source. Real tailnet enrollment, reauthentication, key expiry, roaming, relay fallback and ACL behavior remain unverified. Keep the router profile as the deployment default.
+**MicroLink is experimental.** `CONFIG_ESPKM_TAILSCALE_MICROLINK` joins the tailnet directly using an encrypted, separately provisioned node auth key. Configure a narrowly tagged node, restrict peers and ACLs, and point private DNS at the node’s VPN IPv4. The integration waits for SNTP and a connected node. It requires verified DERP and control-plane TLS, packet filtering and the WireGuard interface. It disables the component’s configuration web server and subnet routing. It still needs the HTTPS certificate, Wi-Fi and outbound connectivity. It compiled against the pinned source. Real tailnet enrollment, reauthentication, key expiry, roaming, relay fallback and ACL behavior remain unverified. Keep the router profile as the deployment default.
 
-Measured by `idf.py -B build-<profile> size` and the actual files, in bytes. Each partition has 3,145,728 bytes available for the app. DIRAM capacity in the linker report is 341,760 bytes. The dedicated 16,384-byte IRAM region is fully assigned in each profile.
+Measured from `espkm.map` with `esp_idf_size` and the built binaries on 2026-12-25, in bytes. Each partition has 3,145,728 bytes available for the app. DIRAM capacity in the linker report is 341,760 bytes. The dedicated 16,384-byte IRAM region is fully assigned in each profile.
 
 | Profile | App binary | Bootloader | Static DIRAM | Unassigned DIRAM |
 | --- | ---: | ---: | ---: | ---: |
-| Router / TinyUSB | 803,184 | 14,560 | 121,375 | 220,385 |
-| MicroLink / TinyUSB | 1,024,336 | 14,560 | 132,867 | 208,893 |
+| Router / TinyUSB | 806,752 | 14,560 | 121,375 | 220,385 |
+| MicroLink / TinyUSB | 1,027,600 | 14,560 | 132,867 | 208,893 |
 | Secure router, unsigned | 851,968 | 24,576 | 121,487 | 220,273 |
-| QEMU / OpenETH | 549,600 | 20,560 | 79,943 | 261,817 |
+| QEMU / OpenETH | 553,168 | 20,560 | 80,123 | 261,637 |
 
-MicroLink adds 221,152 app bytes and 11,492 static DIRAM bytes. All hardware profiles allocate two 16 KiB HTTPS task stacks and a 4 KiB USB task stack. Each listener accepts one open TLS connection. MicroLink adds [four task stacks](https://github.com/CamM2325/microlink/blob/v2.3.0/components/microlink/include/microlink_internal.h#L65-L77) totaling 43,008 bytes, a 16-peer cap, a 524,288-byte HTTP/2 map buffer and a 524,288-byte JSON limit. The initial map [compacts JSON in place](https://github.com/CamM2325/microlink/blob/v2.3.0/components/microlink/src/ml_coord.c#L2120-L2129). That path uses one buffer. The overlay puts Mbed TLS allocations in PSRAM. The default router uses internal Mbed TLS allocations. Both enable Wi-Fi/lwIP PSRAM allocation and reserve 32 KiB of internal memory for internal-only users.
+MicroLink adds 220,848 app bytes and 11,492 static DIRAM bytes. All hardware profiles allocate two 16 KiB HTTPS task stacks and a 4 KiB USB task stack. Each listener accepts one open TLS connection. MicroLink adds [four task stacks](https://github.com/CamM2325/microlink/blob/v2.3.0/components/microlink/include/microlink_internal.h#L65-L77) totaling 43,008 bytes, a 16-peer cap, a 524,288-byte HTTP/2 map buffer and a 524,288-byte JSON limit. The initial map [compacts JSON in place](https://github.com/CamM2325/microlink/blob/v2.3.0/components/microlink/src/ml_coord.c#L2120-L2129). That path uses one buffer. The overlay puts Mbed TLS allocations in PSRAM. The default router uses internal Mbed TLS allocations. Both enable Wi-Fi/lwIP PSRAM allocation and reserve 32 KiB of internal memory for internal-only users.
 
 These are static and configured budgets. Actual Wi-Fi, peer-map and TLS peaks depend on workload. Measure minimum free internal heap, largest block, PSRAM and stack margins on the real board with both listeners active, especially during relay reconnects. QEMU’s OpenETH figures cannot establish that budget.
+
+## One-time upgrade to ESPKM
+
+The renamed firmware changes the runtime NVS key derivation, namespace, vault format, passkey user handle and PRF/HKDF inputs. Existing vaults cannot migrate. Before the first boot, confirm that you have an independent way to log in and a valid enrollment token. If enrollment is disabled or the token is unavailable, prepare fresh provisioning with a higher positive generation and the same host and HMAC key.
+
+On the first flash of this version, erase **only the runtime `nvs` partition** (`0x21000`, length `0x20000` in [this layout](partitions.csv)). Preserve `provision` and the eFuse key. Re-enroll the passkey once and verify access. Erasing runtime NVS deletes all enrolled credentials and clears the record of spent tokens. Preserve it on subsequent updates.
 
 ## Provision a device privately
 
@@ -129,9 +135,9 @@ Use a trusted offline workstation. Before preparing a board, plan its [NVS encry
 [The provisioning tool](tools/provision.py) takes file paths. It never contacts hardware. Use a fresh private output directory outside the checkout. Supply an unencrypted P-256 or RSA private key, a leaf-first certificate chain for the exact hostname, the per-device HMAC key, an SSID file and a Wi-Fi passphrase file. The last two files contain a single value apiece. No Mac password goes into provisioning.
 
 ```sh
-PRIVATE="$HOME/private/pikm-board"
+PRIVATE="$HOME/private/espkm-board"
 python tools/provision.py --output "$PRIVATE/new-device" \
-  --host pikm.example.com --generation 1 --router 192.168.50.1 \
+  --host espkm.example.com --generation 1 --router 192.168.50.1 \
   --cert "$PRIVATE/fullchain.pem" --key "$PRIVATE/privkey.pem" \
   --hmac-key "$PRIVATE/hmac-up.bin" --ssid-file "$PRIVATE/ssid" \
   --wifi-password-file "$PRIVATE/wifi-psk"
@@ -143,9 +149,9 @@ For the optional native build, replace `--router` and its value with `--microlin
 | --- | --- |
 | `factory.bin` | Encrypted 64 KiB `provision` partition at `0x11000`, [read-only to firmware](https://docs.espressif.com/projects/esp-idf/en/v5.5/esp32s3/api-guides/partition-tables.html#flags). Replace only this region to renew provisioning. |
 | `bootstrap.token` | Omitted with `--disable-bootstrap`. Otherwise for one enrollment on the owner’s trusted device. Keep it away from agents and transcripts. |
-| `agent.token` | Trusted pointer client only, e.g. `~/.config/pikm/agent-token`. Never copy the bootstrap token to this client. |
+| `agent.token` | Trusted pointer client only, e.g. `~/.config/espkm/agent-token`. Never copy the bootstrap token to this client. |
 
-The bootloader starts at `0x0`, partition table at `0x10000`, mutable encrypted NVS at `0x21000` (128 KiB) and factory app at `0x50000`. Use the build’s flash layout and the separate encrypted provisioning image on a prepared board. Preserve mutable NVS on updates. There is one app slot and no OTA updater. The firmware intentionally has no network provisioning, reset or raw-keyboard route.
+The bootloader starts at `0x0`, partition table at `0x10000`, mutable encrypted NVS at `0x21000` (128 KiB) and factory app at `0x50000`. Use the build’s flash layout and the separate encrypted provisioning image on a prepared board. Preserve mutable NVS on routine updates after the [one-time upgrade](#one-time-upgrade-to-espkm). There is one app slot and no OTA updater. The firmware intentionally has no network provisioning, reset or raw-keyboard route.
 
 After enrollment, use `--disable-bootstrap` in place of `--generation` and omit `--bootstrap-file` to close enrollment. Keep the same host and HMAC key, and pass `--agent-file` to retain pointer access. The new image stores generation zero and a random 32-byte placeholder hash. It takes effect only after replacing `provision` on firmware that supports generation zero. Existing passkeys keep working. Erasing mutable NVS loses those passkeys but leaves enrollment closed while this image remains installed.
 
@@ -161,9 +167,9 @@ For TLS renewal, repeat `--disable-bootstrap` if enrollment is closed. Otherwise
 | Agent | `GET /health` | Private network. Reject any Origin, including an empty header, on every agent route. |
 | Agent | `POST /click`, `POST /state` | Scoped bearer token verified against its SHA-256 digest. |
 
-The two synchronous HTTPS server tasks use separate route tables and control ports. The [pointer handler](main/agent.c) has no keyboard, vault, NVS or raw USB imports. The linked-object check enforces that property. **FreeRTOS tasks share memory.** A firmware memory-corruption bug can cross this boundary. The Pi’s separate Unix users and device permissions provide stronger process isolation.
+The two synchronous HTTPS server tasks use separate route tables and control ports. The [pointer handler](main/agent.c) has no keyboard, vault, NVS or raw USB imports. The linked-object check enforces that property. **FreeRTOS tasks share memory.** A firmware memory-corruption bug can cross this boundary.
 
-The phone uses the [WebAuthn PRF extension](https://www.w3.org/TR/webauthn-3/#prf-extension) with `pikm-vault-v1`. It derives 32 bytes with HKDF-SHA256, empty salt and info `pikm-vault-v1/aes-256-gcm`. It seals 1–1024 printable US ASCII bytes using AES-256-GCM, a random 12-byte IV, the raw credential ID as AAD and a 16-byte tag. Enrollment sends `encrypted_secret` and the WebAuthn credential. Unlock sends the fresh assertion and `key_b64` over TLS. Lock sends no decryption key. The firmware verifies the signature before decrypting and wipes its key and plaintext buffers with `mbedtls_platform_zeroize`. Browser strings and TLS internals cannot offer the same explicit erasure guarantee.
+The phone uses the [WebAuthn PRF extension](https://www.w3.org/TR/webauthn-3/#prf-extension) with `espkm-vault-v1`. It derives 32 bytes with HKDF-SHA256, empty salt and info `espkm-vault-v1/aes-256-gcm`. It seals 1–1024 printable US ASCII bytes using AES-256-GCM, a random 12-byte IV, the raw credential ID as AAD and a 16-byte tag. Enrollment sends `encrypted_secret` and the WebAuthn credential. Unlock sends the fresh assertion and `key_b64` over TLS. Lock sends no decryption key. The firmware verifies the signature before decrypting and wipes its key and plaintext buffers with `mbedtls_platform_zeroize`. Browser strings and TLS internals cannot offer the same explicit erasure guarantee.
 
 Only ES256 EC2/P-256 credentials with `none` attestation are offered. Verification checks the exact origin, RP hash, ceremony type, challenge, presence, verification, backup flags, credential ID, signed data and counter. New credentials pin backup eligibility at registration. Older credentials retain the original flag checks. A nonzero count must advance. Counters of zero on both sides are supported. Each 40-byte challenge binds a nonce and five-minute boot-relative expiry to the action and origin by truncated HMAC-SHA256. Issuance allocates no server entry. A 64-entry replay cache records verified spends. Saturation rotates the key and invalidates outstanding challenges. Reboot also invalidates them.
 

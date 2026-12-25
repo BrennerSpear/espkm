@@ -1,4 +1,4 @@
-"""Create an encrypted PiKM factory partition offline. No serial or eFuse I/O."""
+"""Create an encrypted ESPKM factory partition offline. No serial or eFuse I/O."""
 
 from __future__ import annotations
 
@@ -120,7 +120,7 @@ def make_factory(
             raise ValueError("Need a 1–32 byte SSID and 8–63 byte WPA2/WPA3 passphrase")
         values += [("ssid", "hex2bin", ssid.hex()), ("wifi_psk", "hex2bin", psk.hex())]
 
-    with tempfile.TemporaryDirectory(prefix="pikm-factory-") as td:
+    with tempfile.TemporaryDirectory(prefix="espkm-factory-") as td:
         root = Path(td)
         (root / "hmac.bin").write_bytes(hmac_key)
         with (root / "factory.csv").open("w", newline="") as f:

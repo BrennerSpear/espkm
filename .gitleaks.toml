@@ -1,7 +1,11 @@
 [extend]
 useDefault = true
 
-[[allowlists]]
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
 description = "Synthetic HKDF/AES-GCM known-answer test vector in docs/esp32-pipeline.md"
+condition = "AND"
 paths = ['''^docs/esp32-pipeline\.md$''']
-regexes = ['''bc2b6c707babb87205cbe4faad01898e0e3741f1ba048365d633dc8bded9ac0c''']
+regexes = ['''f307b3fb1e02f885d1d39d79ca86651c78404fe1149ab831bc0ba785ec393392''']

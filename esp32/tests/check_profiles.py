@@ -51,15 +51,15 @@ def check_board_guards(build: Path):
         "SPIRAM_MODE_OCT": (0, "octal PSRAM"),
         "SPIRAM_MODE_QUAD": (1, "octal PSRAM"),
         "SPIRAM_SPEED_80M": (0, "octal PSRAM"),
-        "PIKM_ANT_SWITCH_GPIO": (38, "no antenna switch"),
-        "PIKM_LED_GPIO": (38, "active-low user LED on GPIO21"),
-        "PIKM_LED_ACTIVE_LOW": (0, "active-low user LED on GPIO21"),
-        "PIKM_USB_DP_GPIO": (21, "internal PHY"),
-        "PIKM_AGENT_PORT": (443, "distinct TLS ports"),
+        "ESPKM_ANT_SWITCH_GPIO": (38, "no antenna switch"),
+        "ESPKM_LED_GPIO": (38, "active-low user LED on GPIO21"),
+        "ESPKM_LED_ACTIVE_LOW": (0, "active-low user LED on GPIO21"),
+        "ESPKM_USB_DP_GPIO": (21, "internal PHY"),
+        "ESPKM_AGENT_PORT": (443, "distinct TLS ports"),
         "USJ_ENABLE_USB_SERIAL_JTAG": (1, "USB Serial/JTAG peripheral"),
-        "PIKM_HID_MOCK": (1, "exclusive to the QEMU"),
+        "ESPKM_HID_MOCK": (1, "exclusive to the QEMU"),
     }
-    with tempfile.TemporaryDirectory(prefix="pikm-config-test-") as td:
+    with tempfile.TemporaryDirectory(prefix="espkm-config-test-") as td:
         header = Path(td) / "sdkconfig.h"
         original = (build / "config/sdkconfig.h").read_text()
         command = ["xtensa-esp32s3-elf-gcc", "-E", "-I", td, "-I", str(ROOT / "main"), "-"]
@@ -77,7 +77,7 @@ def check_board_guards(build: Path):
 
 def check_offline_signing(build: Path):
     """Sign disposable copies only, using a temporary key that is never deployed."""
-    with tempfile.TemporaryDirectory(prefix="pikm-signature-test-") as td:
+    with tempfile.TemporaryDirectory(prefix="espkm-signature-test-") as td:
         root = Path(td)
         key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
         (root / "test.pem").write_bytes(
@@ -96,7 +96,7 @@ def check_offline_signing(build: Path):
         cmd = [sys.executable, "-m", "espsecure"]
         for source, limit in [
             (build / "bootloader/bootloader.bin", 0x10000),
-            (build / "pikm.bin", 0x300000),
+            (build / "espkm.bin", 0x300000),
         ]:
             dest = root / source.name
             subprocess.run(
@@ -157,37 +157,37 @@ def check(profile: str):
 
     require(
         IDF_TARGET_ESP32S3="y",
-        PIKM_BOARD_XIAO_ESP32S3="y",
-        PIKM_ANT_SWITCH_GPIO=-1,
+        ESPKM_BOARD_XIAO_ESP32S3="y",
+        ESPKM_ANT_SWITCH_GPIO=-1,
         ESPTOOLPY_FLASHSIZE_8MB="y",
         SPIRAM="y",
         SPIRAM_MODE_QUAD="n",
         SPIRAM_MODE_OCT="y",
         SPIRAM_SPEED_80M="y",
-        PIKM_LED_GPIO=21,
-        PIKM_LED_ACTIVE_LOW="y",
-        PIKM_USB_DM_GPIO=19,
-        PIKM_USB_DP_GPIO=20,
-        PIKM_HUMAN_PORT=443,
-        PIKM_AGENT_PORT=8443,
+        ESPKM_LED_GPIO=21,
+        ESPKM_LED_ACTIVE_LOW="y",
+        ESPKM_USB_DM_GPIO=19,
+        ESPKM_USB_DP_GPIO=20,
+        ESPKM_HUMAN_PORT=443,
+        ESPKM_AGENT_PORT=8443,
         NVS_ENCRYPTION="y",
         NVS_SEC_KEY_PROTECT_USING_HMAC="y",
         NVS_SEC_HMAC_EFUSE_KEY_ID=0,
         ESPTOOLPY_FLASHFREQ_80M="y",
         FREERTOS_HZ=1000,
         PARTITION_TABLE_OFFSET="0x10000",
-        PIKM_TAILSCALE_MICROLINK="y" if native else "n",
+        ESPKM_TAILSCALE_MICROLINK="y" if native else "n",
     )
     if mock:
         require(
-            PIKM_HID_MOCK="y",
+            ESPKM_HID_MOCK="y",
             ETH_USE_OPENETH="y",
             ESP_CONSOLE_UART_DEFAULT="y",
             ESPTOOLPY_FLASHMODE_DIO="y",
         )
     else:
         require(
-            PIKM_HID_MOCK="n",
+            ESPKM_HID_MOCK="n",
             ETH_USE_OPENETH="n",
             ESP_CONSOLE_NONE="y",
             ESP_CONSOLE_SECONDARY_NONE="y",
@@ -241,19 +241,22 @@ def check(profile: str):
     else:
         require(SECURE_BOOT="n", SECURE_FLASH_ENC_ENABLED="n")
 
-    image = (build / "pikm.bin").read_bytes()
+    image = (build / "espkm.bin").read_bytes()
     check_usb(image, mock)
-    assert (b"PIKM_HID " in image) == mock
-    assert (b"PIKM_HEAP " in image) == mock
-    assert (b"PIKM_ENROLL_COMMIT" in image) == mock
-    assert (b"PiKM ready internal=" in image) == mock
+    assert (ROOT / "main/static/index.html").read_bytes() in image, "Stale embedded phone UI"
+    for domain in (b"espkm/runtime-nvs-xts/v1", b"espkm/challenge-rotation", b"ZXNwa20"):
+        assert domain in image, f"{profile} missing {domain!r}"
+    assert (b"ESPKM_HID " in image) == mock
+    assert (b"ESPKM_HEAP " in image) == mock
+    assert (b"ESPKM_ENROLL_COMMIT" in image) == mock
+    assert (b"ESPKM ready internal=" in image) == mock
     assert (b"XIAO ESP32S3 octal PSRAM=" in image) == mock
     # Mbed TLS's PEM parser links the delimiters themselves as string literals.
     assert not re.search(rb"-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----\s+[A-Za-z0-9+/]{24}", image)
-    assert b"pikm.test" not in image
+    assert b"espkm.test" not in image
     assert len(image) <= 0x300000
-    linked = symbols(build / "pikm.elf", "--defined-only")
-    assert {"pikm_tcp_input", "pk_open", "pk_verify", "pk_register", "vault_advance"} <= linked
+    linked = symbols(build / "espkm.elf", "--defined-only")
+    assert {"espkm_tcp_input", "pk_open", "pk_verify", "pk_register", "vault_advance"} <= linked
     assert ("esp_eth_mac_new_openeth" in linked) == mock
     assert ("esp_wifi_init" in linked) != mock
     assert ("tud_hid_n_report" in linked) != mock

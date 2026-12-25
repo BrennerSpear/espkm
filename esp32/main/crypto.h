@@ -9,7 +9,7 @@
 #define PK_MAX_ID 1023
 #define PK_MAX_HOST 253
 #define PK_MAX_ORIGIN (8 + PK_MAX_HOST + 6)
-#define PK_PRF_SALT "pikm-vault-v1"
+#define PK_PRF_SALT "espkm-vault-v1"
 #define PK_CHALLENGE_SIZE 40
 #define PK_REPLAY_SLOTS 64
 

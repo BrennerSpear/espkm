@@ -37,29 +37,29 @@ static esp_err_t start(nvs_handle_t factory)
 
 void app_main(void)
 {
-#if CONFIG_PIKM_LED_GPIO >= 0
+#if CONFIG_ESPKM_LED_GPIO >= 0
     // Preload the inactive level before enabling output. Keep it off until
     // the vault, USB transport, network and both HTTPS listeners have started.
-    ESP_ERROR_CHECK(gpio_set_level(PIKM_LED_GPIO, !PIKM_LED_ON_LEVEL));
-    ESP_ERROR_CHECK(gpio_set_direction(PIKM_LED_GPIO, GPIO_MODE_OUTPUT));
+    ESP_ERROR_CHECK(gpio_set_level(ESPKM_LED_GPIO, !ESPKM_LED_ON_LEVEL));
+    ESP_ERROR_CHECK(gpio_set_direction(ESPKM_LED_GPIO, GPIO_MODE_OUTPUT));
 #endif
-#ifdef PIKM_EXPECTED_PSRAM_BYTES
-    ESP_ERROR_CHECK(esp_psram_get_size() == PIKM_EXPECTED_PSRAM_BYTES ? ESP_OK : ESP_ERR_INVALID_SIZE);
+#ifdef ESPKM_EXPECTED_PSRAM_BYTES
+    ESP_ERROR_CHECK(esp_psram_get_size() == ESPKM_EXPECTED_PSRAM_BYTES ? ESP_OK : ESP_ERR_INVALID_SIZE);
 #endif
     nvs_handle_t factory;
     ESP_ERROR_CHECK(storage_init(&factory));
     ESP_ERROR_CHECK(start(factory));
     nvs_close(factory);
-#if CONFIG_PIKM_LED_GPIO >= 0
-    ESP_ERROR_CHECK(gpio_set_level(PIKM_LED_GPIO, PIKM_LED_ON_LEVEL));
+#if CONFIG_ESPKM_LED_GPIO >= 0
+    ESP_ERROR_CHECK(gpio_set_level(ESPKM_LED_GPIO, ESPKM_LED_ON_LEVEL));
 #endif
-#if CONFIG_PIKM_HID_MOCK && CONFIG_PIKM_BOARD_XIAO_ESP32S3
-    ESP_LOGI("pikm", "XIAO ESP32S3 octal PSRAM=%u LED GPIO%d set=%d ant_switch=%d",
-             (unsigned)esp_psram_get_size(), PIKM_LED_GPIO, PIKM_LED_ON_LEVEL,
-             CONFIG_PIKM_ANT_SWITCH_GPIO);
+#if CONFIG_ESPKM_HID_MOCK && CONFIG_ESPKM_BOARD_XIAO_ESP32S3
+    ESP_LOGI("espkm", "XIAO ESP32S3 octal PSRAM=%u LED GPIO%d set=%d ant_switch=%d",
+             (unsigned)esp_psram_get_size(), ESPKM_LED_GPIO, ESPKM_LED_ON_LEVEL,
+             CONFIG_ESPKM_ANT_SWITCH_GPIO);
 #endif
-#if CONFIG_PIKM_HID_MOCK
-    ESP_LOGI("pikm", "PiKM ready internal=%u psram=%u",
+#if CONFIG_ESPKM_HID_MOCK
+    ESP_LOGI("espkm", "ESPKM ready internal=%u psram=%u",
              (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
              (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 #endif
