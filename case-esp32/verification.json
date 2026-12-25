@@ -1,0 +1,137 @@
+{
+  "preset": "xiao-esp32s3",
+  "meshes": [
+    {
+      "file": "01-base-tray-phosphor.stl",
+      "size_mm": [
+        47.2,
+        47.2,
+        8.3
+      ],
+      "bed_z_mm": 0.0,
+      "max_flat_bridge_mm": 0,
+      "flat_bridges": 0,
+      "triangles": 5862,
+      "volume_mm3": 2614.8934,
+      "min_area_mm2": 3.2078e-05,
+      "bodies": 1,
+      "genus": 0,
+      "non_manifold_edges": 0,
+      "non_manifold_vertices": 0,
+      "degenerate_faces": 0,
+      "non_adjacent_intersections": 0,
+      "sha256": "37f2fa42d3aa423d29a4e6ac6cbf71c7105b9c0aca0481e3f00dc3583f299dc7"
+    },
+    {
+      "file": "02-outer-shell-obsidian.stl",
+      "size_mm": [
+        48.0,
+        47.91586,
+        10.6
+      ],
+      "bed_z_mm": 0.0,
+      "max_flat_bridge_mm": 9.65612,
+      "flat_bridges": 43,
+      "triangles": 8612,
+      "volume_mm3": 5561.8639,
+      "min_area_mm2": 5.369e-06,
+      "bodies": 1,
+      "genus": 0,
+      "non_manifold_edges": 0,
+      "non_manifold_vertices": 0,
+      "degenerate_faces": 0,
+      "non_adjacent_intersections": 0,
+      "sha256": "53ac91e789d56b63c1c1bda60ba7e968222f63c5958964dfa6a69c036fa0da49"
+    },
+    {
+      "file": "03-medallion-phosphor.stl",
+      "size_mm": [
+        20.4,
+        20.4,
+        1.2
+      ],
+      "bed_z_mm": 0.0,
+      "max_flat_bridge_mm": 0,
+      "flat_bridges": 0,
+      "triangles": 2988,
+      "volume_mm3": 384.3584,
+      "min_area_mm2": 0.00029825,
+      "bodies": 1,
+      "genus": 0,
+      "non_manifold_edges": 0,
+      "non_manifold_vertices": 0,
+      "degenerate_faces": 0,
+      "non_adjacent_intersections": 0,
+      "sha256": "1d68db7d3886c78de02968e9e2a192ba5b7958ba4906237c4be34711ded00dea"
+    }
+  ],
+  "fit": {
+    "assembled_mm": [
+      48.0,
+      47.91586,
+      12.0
+    ],
+    "pcb_envelope_and_component_keepouts": "clear",
+    "pcb_side_end_and_keeper_gap_mm": 0.22,
+    "min_roof_clearance_above_keepout_mm": 2.0,
+    "plug_sweep_mm_including_gap": [
+      13.0,
+      7.5
+    ],
+    "plug_depth_from_nominal_flat_mm": 0.7,
+    "plug_approach_mm": 15.0,
+    "clear_aperture_center_height_mm": 8.2228,
+    "button_access": {
+      "boot": "open-case",
+      "reset": "open-case"
+    },
+    "probe_diameter_mm": 0,
+    "switch_headroom_mm": {
+      "boot": 5.08,
+      "reset": 5.08
+    },
+    "switch_lands_mm": {},
+    "vent_slots": 0,
+    "open_underside_channels": 0,
+    "inlay_backing_mm": 0.8,
+    "side_openings": [
+      "USB-C"
+    ],
+    "antenna_bay": {
+      "mount": "tray, adhesive down",
+      "bed_mm": [
+        38.04,
+        18.14
+      ],
+      "rf_skin_mm": 0.8,
+      "fpc_max_height_mm": 1.8,
+      "shield_gap_mm": 1.1,
+      "shield_gap_with_max_fpc_mm": 1.0,
+      "pcb_tail_overlap_mm": 2.568,
+      "pcb_vertical_gap_mm": 0.2,
+      "ufl_headroom_mm": 3.1,
+      "coax": [
+        {
+          "length_mm": 80.0,
+          "min_bend_radius_mm": 5.8128,
+          "min_case_clearance_mm": 0.2798,
+          "min_lid_removal_clearance_mm": 1.137,
+          "min_inside_bend_radius_mm": 5.1978,
+          "min_pcb_clearance_mm": 1.2448
+        },
+        {
+          "length_mm": 65.0,
+          "min_bend_radius_mm": 6.3064,
+          "min_case_clearance_mm": 0.2795,
+          "min_lid_removal_clearance_mm": 1.1367,
+          "min_inside_bend_radius_mm": 5.6914,
+          "min_pcb_clearance_mm": 1.2445
+        }
+      ]
+    },
+    "rf_wall_mm": 0.8,
+    "rf": "0.8 mm tray skin",
+    "inlay_flush": true,
+    "engraving_depth_mm": 0.4
+  }
+}

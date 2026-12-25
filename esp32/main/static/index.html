@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="PiKM" />
+  <meta name="description" content="Use a passkey to unlock or lock your Mac through PiKM over private HTTPS." />
+  <title>PiKM · Hardware Mac Unlocker</title>
+  <style>
+    :root {
+      --bg: #0e0e10;
+      --panel: #17181b;
+      --well: #111214;
+      --border: #2c2d31;
+      --text: #ececed;
+      --muted: #9a9ba3;
+      --accent: #6ec082;
+      --accent-bg: #132218;
+      --danger: #e06c65;
+      --warn: #d8a657;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "IBM Plex Sans", system-ui, sans-serif;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+    .card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .dot { width: 10px; height: 10px; border-radius: 999px; background: var(--muted); }
+    .dot.ok { background: var(--accent); box-shadow: 0 0 10px rgba(110, 192, 130, 0.6); }
+    .dot.err { background: var(--danger); }
+    h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
+    .badge {
+      font-family: ui-monospace, SFMono-Regular, "IBM Plex Mono", monospace;
+      font-size: 11px;
+      color: var(--muted);
+      background: var(--well);
+      border: 1px solid var(--border);
+      padding: 4px 8px;
+      border-radius: 999px;
+    }
+    .badge.locked { border-color: var(--warn); color: var(--warn); }
+    .badge.unlocked { border-color: var(--accent); color: var(--accent); }
+    .status-line { font-size: 13px; color: var(--muted); margin: 0 0 18px; line-height: 1.45; }
+    .well {
+      background: var(--well);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 16px;
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    input[type="text"], input[type="password"] {
+      width: 100%;
+      background: #0b0c0e;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      padding: 12px;
+      font-size: 16px;
+      margin-bottom: 12px;
+      outline: none;
+    }
+    input:focus { border-color: var(--accent); }
+    button {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--text);
+      background: #23252a;
+      transition: transform 0.08s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    button:active { transform: translateY(1px); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .primary { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); padding: 16px; font-size: 16px; }
+    .primary:hover:not(:disabled) { background: #193121; }
+    .secondary { margin-top: 10px; font-size: 13px; color: var(--muted); padding: 10px; }
+    .lock-btn { margin-top: 10px; color: var(--warn); }
+    .msg { margin-top: 14px; font-size: 13px; min-height: 20px; line-height: 1.4; color: var(--muted); }
+    .msg.ok { color: var(--accent); }
+    .msg.err { color: var(--danger); }
+    .hidden { display: none; }
+    .hint { font-size: 12px; color: var(--muted); margin: 8px 0 0; line-height: 1.4; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="top">
+      <div class="brand">
+        <span id="hidDot" class="dot" aria-hidden="true"></span>
+        <h1>PiKM</h1>
+      </div>
+      <span id="modeBadge" class="badge">checking…</span>
+    </div>
+
+    <p id="statusText" class="status-line">Connecting to PiKM…</p>
+
+    <section id="setupView" class="hidden">
+      <div class="well">
+        <label for="bootstrapToken">One-Time Bootstrap Token</label>
+        <input id="bootstrapToken" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Token from device provisioning" maxlength="128" />
+
+        <label for="macPassword">Mac Login Password</label>
+        <input id="macPassword" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Your Mac login password" maxlength="1024" />
+
+        <p class="hint">
+          Your browser seals your password with a key derived from your passkey. PiKM stores only the encrypted password. Use printable US ASCII and a browser with WebAuthn PRF support.
+        </p>
+      </div>
+      <button id="enrollBtn" type="button" class="primary">Enroll Passkey &amp; Seal Password</button>
+    </section>
+
+    <section id="unlockView" class="hidden">
+      <button id="unlockBtn" type="button" class="primary">Unlock Mac with Face ID / Passkey</button>
+      <button id="lockBtn" type="button" class="lock-btn">Lock Mac</button>
+      <button id="showEnrollBtn" type="button" class="secondary hidden">Enroll Another Passkey</button>
+      <p class="hint">
+        Only tap Unlock when your Mac is at the Lock Screen or FileVault prompt — PiKM types blind into whichever field has focus. Add to your iPhone Home Screen (Share → Add to Home Screen) for fast access.
+      </p>
+    </section>
+
+    <div id="msg" class="msg" role="status" aria-live="polite"></div>
+  </main>
+
+  <script>
+    const PRF_SALT = new TextEncoder().encode("pikm-vault-v1");
+    const HKDF_INFO = new TextEncoder().encode("pikm-vault-v1/aes-256-gcm");
+    let adding = false;
+    let busy = false;
+
+    const $ = (id) => document.getElementById(id);
+    const setMsg = (text, kind = "") => {
+      const el = $("msg");
+      el.textContent = text;
+      el.className = "msg" + (kind ? " " + kind : "");
+    };
+
+    const b64uToBuf = (s) => {
+      const pad = "=".repeat((4 - (s.length % 4)) % 4);
+      const bin = atob(s.replace(/-/g, "+").replace(/_/g, "/") + pad);
+      return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+    };
+    const bufToB64u = (buf) => {
+      let bin = "";
+      for (const b of new Uint8Array(buf)) bin += String.fromCharCode(b);
+      return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    };
+    const decodeCreds = (list) => (list || []).map((c) => ({ ...c, id: b64uToBuf(c.id) }));
+
+    async function api(path, body) {
+      const res = await fetch(path, {
+        method: body === undefined ? "GET" : "POST",
+        headers: body === undefined ? {} : { "Content-Type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || `Request failed (${res.status})`);
+      return data;
+    }
+
+    // Explicit serialization ensures clientExtensionResults (and raw PRF output) are never sent.
+    function serializeCredential(cred, isAttestation) {
+      const r = cred.response;
+      return {
+        id: cred.id,
+        rawId: bufToB64u(cred.rawId),
+        type: cred.type,
+        response: isAttestation
+          ? {
+              clientDataJSON: bufToB64u(r.clientDataJSON),
+              attestationObject: bufToB64u(r.attestationObject),
+              transports: r.getTransports ? r.getTransports() : [],
+            }
+          : {
+              clientDataJSON: bufToB64u(r.clientDataJSON),
+              authenticatorData: bufToB64u(r.authenticatorData),
+              signature: bufToB64u(r.signature),
+              userHandle: r.userHandle ? bufToB64u(r.userHandle) : null,
+            },
+      };
+    }
+
+    async function deriveVaultKeyBytes(prfFirst) {
+      try {
+        const ikm = await crypto.subtle.importKey("raw", prfFirst, "HKDF", false, ["deriveBits"]);
+        const bits = await crypto.subtle.deriveBits(
+          { name: "HKDF", hash: "SHA-256", salt: new Uint8Array(0), info: HKDF_INFO },
+          ikm,
+          256
+        );
+        return new Uint8Array(bits);
+      } finally {
+        prfFirst.fill(0);
+      }
+    }
+
+    async function encryptPassword(keyBytes, plaintext, credentialRawId) {
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const bytes = new TextEncoder().encode(plaintext);
+      try {
+        const key = await crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["encrypt"]);
+        const ct = await crypto.subtle.encrypt(
+          { name: "AES-GCM", iv, additionalData: new Uint8Array(credentialRawId) }, key, bytes
+        );
+        return { ciphertext: bufToB64u(ct), iv: bufToB64u(iv) };
+      } finally {
+        bytes.fill(0);
+        keyBytes.fill(0);
+      }
+    }
+
+    async function refreshStatus() {
+      try {
+        const s = await api("/api/status");
+        $("hidDot").className = "dot " + (s.hid_ready ? "ok" : "err");
+        const macLabel = s.mac_state === "locked" ? "Mac Locked"
+          : s.mac_state === "unlocked" ? "Mac Unlocked" : "";
+        const badge = $("modeBadge");
+        badge.className = "badge" + (s.mac_state === "locked" ? " locked" : s.mac_state === "unlocked" ? " unlocked" : "");
+        badge.textContent = s.configured
+          ? (macLabel || `Passkey PRF · ${s.hid_ready ? "HID Ready" : "HID Offline"}`)
+          : "Setup Required";
+        $("statusText").textContent = s.configured
+          ? (!s.hid_ready
+              ? "Passkey enrolled. Check the USB data cable and use the native USB port."
+              : s.mac_state === "locked"
+                ? "Mac is locked (self-reported). Tap below to unlock with Face ID / Passkey."
+                : s.mac_state === "unlocked"
+                  ? "Mac is unlocked (self-reported). Tap Lock Mac if you want to lock it now."
+                  : "USB hardware keyboard connected. Tap below to unlock with Face ID / Passkey.")
+          : "Use the one-time token from device provisioning to enroll your phone.";
+        if (!s.has_bootstrap_token) adding = false;
+        $("setupView").classList.toggle("hidden", s.configured && !adding);
+        $("unlockView").classList.toggle("hidden", !s.configured);
+        $("showEnrollBtn").classList.toggle("hidden", adding || !(s.configured && s.has_bootstrap_token));
+      } catch (err) {
+        $("hidDot").className = "dot err";
+        $("modeBadge").textContent = "Offline";
+        setMsg(err.message, "err");
+      }
+    }
+
+    async function runBusy(btn, pendingText, fn) {
+      if (busy) return;
+      busy = true;
+      btn.disabled = true;
+      setMsg(pendingText);
+      try {
+        await fn();
+      } catch (err) {
+        setMsg(err.message, "err");
+      } finally {
+        busy = false;
+        btn.disabled = false;
+      }
+    }
+
+    $("enrollBtn").addEventListener("click", () => runBusy($("enrollBtn"), "Prompting for Passkey…", async () => {
+      const token = $("bootstrapToken").value.trim();
+      const password = $("macPassword").value;
+      $("macPassword").value = "";
+      if (!token || !password) throw new Error("Enter both the bootstrap token and your Mac password.");
+      if (password.length > 1024) throw new Error("Password must be 1024 characters or fewer.");
+      if (!/^[\x20-\x7e]+$/.test(password)) {
+        throw new Error("Password must use printable US ASCII characters (0x20–0x7E).");
+      }
+
+      const { options } = await api("/api/enroll/options", { bootstrap_token: token });
+      const cred = await navigator.credentials.create({
+        publicKey: {
+          ...options,
+          challenge: b64uToBuf(options.challenge),
+          user: { ...options.user, id: b64uToBuf(options.user.id) },
+          excludeCredentials: decodeCreds(options.excludeCredentials),
+          extensions: { prf: { eval: { first: PRF_SALT } } },
+        },
+      });
+      const ext = cred.getClientExtensionResults?.() || {};
+      let prfFirst = ext?.prf?.results?.first;
+
+      // Apple Passkeys return { prf: { enabled: true } } on create() and emit results.first on get().
+      if (!prfFirst && ext?.prf?.enabled) {
+        setMsg("Tap Face ID / Passkey once more to derive the encryption key…");
+        const prfCred = await navigator.credentials.get({
+          publicKey: {
+            challenge: crypto.getRandomValues(new Uint8Array(32)),
+            rpId: options.rp.id,
+            allowCredentials: [{ id: cred.rawId, type: "public-key" }],
+            userVerification: "required",
+            extensions: { prf: { eval: { first: PRF_SALT } } },
+          },
+        });
+        prfFirst = prfCred.getClientExtensionResults?.()?.prf?.results?.first;
+      }
+      if (!prfFirst) {
+        throw new Error("WebAuthn PRF is required — use Safari on iOS 18+ / macOS 15+ or Chrome.");
+      }
+
+      const keyBytes = await deriveVaultKeyBytes(new Uint8Array(prfFirst));
+      const encrypted_secret = await encryptPassword(keyBytes, password, cred.rawId);
+      await api("/api/enroll", {
+        bootstrap_token: token,
+        credential: serializeCredential(cred, true),
+        encrypted_secret,
+      });
+      $("bootstrapToken").value = "";
+      adding = false;
+      setMsg("Passkey enrolled. Your password is sealed.", "ok");
+      await refreshStatus();
+    }));
+
+    async function runAssertion(btn, action) {
+      const pending = action === "lock" ? "Verify Passkey to lock Mac…" : "Waiting for Face ID / Passkey…";
+      await runBusy(btn, pending, async () => {
+        const { options } = await api("/api/assert/options", { action });
+        const publicKey = {
+          ...options,
+          challenge: b64uToBuf(options.challenge),
+          allowCredentials: decodeCreds(options.allowCredentials),
+        };
+        if (action === "unlock") publicKey.extensions = { prf: { eval: { first: PRF_SALT } } };
+
+        const cred = await navigator.credentials.get({ publicKey });
+        const body = { credential: serializeCredential(cred, false) };
+        if (action === "unlock") {
+          const prfFirst = cred.getClientExtensionResults?.()?.prf?.results?.first;
+          if (!prfFirst) throw new Error("This browser did not return a WebAuthn PRF key.");
+          const key = await deriveVaultKeyBytes(new Uint8Array(prfFirst));
+          try {
+            body.key_b64 = bufToB64u(key);
+            await api("/api/unlock", body);
+          } finally {
+            key.fill(0);
+            delete body.key_b64;
+          }
+          setMsg("Keystrokes sent via USB HID.", "ok");
+        } else {
+          await api("/api/lock", body);
+          setMsg("Lock shortcut sent via USB HID.", "ok");
+        }
+        setTimeout(refreshStatus, 1500);
+      });
+    }
+
+    $("unlockBtn").addEventListener("click", () => runAssertion($("unlockBtn"), "unlock"));
+    $("lockBtn").addEventListener("click", () => runAssertion($("lockBtn"), "lock"));
+    $("showEnrollBtn").addEventListener("click", () => {
+      adding = true;
+      $("setupView").classList.remove("hidden");
+      $("showEnrollBtn").classList.add("hidden");
+    });
+
+    refreshStatus();
+    setInterval(() => { if (!document.hidden && !busy) refreshStatus(); }, 3000);
+  </script>
+</body>
+</html>

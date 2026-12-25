@@ -1,0 +1,7 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Synthetic HKDF/AES-GCM known-answer test vector in docs/esp32-pipeline.md"
+paths = ['''^docs/esp32-pipeline\.md$''']
+regexes = ['''bc2b6c707babb87205cbe4faad01898e0e3741f1ba048365d633dc8bded9ac0c''']

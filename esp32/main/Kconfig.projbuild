@@ -1,0 +1,68 @@
+menu "PiKM"
+
+config PIKM_BOARD_XIAO_ESP32S3
+    bool "Seeed Studio XIAO ESP32S3 (113991114, ESP32-S3R8)"
+    default y
+    help
+        Expect 8 MiB QIO flash and 8 MiB octal PSRAM at 80 MHz.
+        The orange user LED is active-low on GPIO21. Fit the supplied
+        U.FL antenna before power-up. There is no RF switch.
+        Disable this check before selecting another ESP32-S3 board.
+
+config PIKM_ANT_SWITCH_GPIO
+    int "Antenna switch GPIO (-1 means no switch)"
+    range -1 -1
+    default -1
+    help
+        The XIAO ESP32S3 connects its radio directly to the U.FL socket.
+        PiKM does not drive an antenna selection pin.
+
+config PIKM_HUMAN_PORT
+    int "Phone HTTPS port"
+    range 1 65535
+    default 443
+
+config PIKM_AGENT_PORT
+    int "Pointer HTTPS port"
+    range 1 65535
+    default 8443
+
+config PIKM_LED_GPIO
+    int "Optional discrete ready LED (-1 for absent or addressable)"
+    range 21 21 if PIKM_BOARD_XIAO_ESP32S3
+    range -1 48
+    default 21 if PIKM_BOARD_XIAO_ESP32S3
+    default -1
+
+config PIKM_LED_ACTIVE_LOW
+    bool "Ready LED is active-low"
+    depends on PIKM_LED_GPIO >= 0
+    default y if PIKM_BOARD_XIAO_ESP32S3
+    default n
+
+config PIKM_USB_DM_GPIO
+    int "USB D- (fixed on internal PHY)"
+    range 19 19
+    default 19
+
+config PIKM_USB_DP_GPIO
+    int "USB D+ (fixed on internal PHY)"
+    range 20 20
+    default 20
+
+config PIKM_HID_MOCK
+    bool "QEMU only: emit test reports over UART and use OpenETH"
+    depends on ETH_USE_OPENETH
+    default n
+    help
+        Logs every keystroke. Use synthetic data only. Never flash to a device.
+
+config PIKM_TAILSCALE_MICROLINK
+    bool "Experimental native MicroLink transport (requires external component)"
+    depends on SPIRAM && !PIKM_HID_MOCK
+    default n
+    help
+        Provide PIKM_MICROLINK_DIR and the MicroLink defaults overlay.
+        Without this option, permit only the provisioned subnet router.
+
+endmenu

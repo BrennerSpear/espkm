@@ -1,0 +1,313 @@
+{
+  "xiao-esp32s3": {
+    "title": "Seeed Studio XIAO ESP32S3",
+    "sku": "113991114",
+    "nominal_mm": [
+      21.0,
+      17.8,
+      5.0
+    ],
+    "pcb": {
+      "length": 21,
+      "width": 17.8,
+      "thickness": 1.25,
+      "corner": 1.905
+    },
+    "keepout": {
+      "top": 2.35,
+      "bottom": 0.8,
+      "edge_land": 1.1,
+      "button_height": 0.77,
+      "end_clearance": 3.5,
+      "front_stop_x": 5.6,
+      "rear_stop_x": 1.65,
+      "keeper_fraction": 0.2,
+      "shield_center": [
+        0,
+        -1.532
+      ],
+      "shield_mm": [
+        12.6,
+        10.6,
+        2.0
+      ]
+    },
+    "usb": {
+      "connector": "usb-c",
+      "role": "native-otg",
+      "second_port": "none",
+      "x": 0,
+      "overhang": 1.8,
+      "z_above_top": 1.605,
+      "width": 8.98,
+      "height": 3.21,
+      "depth": 7.3,
+      "opening_min": [
+        11,
+        8
+      ]
+    },
+    "probe_diameter": 0,
+    "buttons": {
+      "boot": [
+        5.832,
+        8.849
+      ],
+      "reset": [
+        -5.852,
+        8.849
+      ],
+      "boot_access": "open-case",
+      "reset_access": "open-case"
+    },
+    "antenna": {
+      "type": "external",
+      "center": [
+        -4.861,
+        -8.906
+      ],
+      "width": 3.4,
+      "length": 3.4,
+      "lead_z": 2.0,
+      "fpc_mm": [
+        37.4,
+        17.5
+      ],
+      "cable": 80,
+      "bend_clearance": 5,
+      "mount": "internal-tray",
+      "fpc_height": 1.8,
+      "fpc_tolerance": 0.2,
+      "cable_variants": [
+        65
+      ],
+      "diameter": 1.13,
+      "diameter_tolerance": 0.1,
+      "ufl_height": 1.25,
+      "feed_xy": [
+        -5.4,
+        0.9
+      ],
+      "feed_angle": -7,
+      "feed_z": 1.08,
+      "tail_straight": 4.0,
+      "loop_clearance": 3.4,
+      "drawing": "https://files.seeedstudio.com/wiki/XIAO_WiFi/antenna/FPC_Antenna_2.4GHz_1.16dbi_for_XIAO_ESP32S3/res/Datasheet_2.4GHz_FPC_Antenna_1.16dbi_for_XIAO_ESP32S3.pdf"
+    },
+    "source": "https://files.seeedstudio.com/wiki/XIAO/Seeed_Studio_XIAO_ESP32-S3_Series_Datasheet-26.11.3.pdf#page=78",
+    "step": "https://files.seeedstudio.com/wiki/SeeedStudio-XIAO-ESP32S3/res/seeed-studio-xiao-esp32s3-3d_model.zip",
+    "basis": "Headerless board. Seeed \u00a7\u00a77.2 and 7.5 govern the PCB, controls, USB and U.FL. PCB thickness, shield, and USB height from the v2 STEP. Feed offset and exit angle are estimates from the A-02 drawing. Check the supplied coax before installing."
+  },
+  "tinys3d": {
+    "title": "Unexpected Maker TinyS3[D]",
+    "sku": "6401",
+    "nominal_mm": [
+      36.3,
+      17.8,
+      4.3
+    ],
+    "pcb": {
+      "length": 36.3,
+      "width": 17.78,
+      "thickness": 0.91,
+      "corner": 0
+    },
+    "keepout": {
+      "top": 2.3,
+      "bottom": 0.65,
+      "edge_land": 1.0,
+      "end_clearance": 4.25,
+      "front_stop_x": 7.4,
+      "rear_stop_x": 2.15,
+      "keeper_fraction": 0.265,
+      "button_height": 1.612
+    },
+    "usb": {
+      "connector": "usb-c",
+      "role": "native-otg",
+      "second_port": "none",
+      "x": 0.03,
+      "overhang": 1.44,
+      "z_above_top": 1.69,
+      "width": 8.94,
+      "height": 3.21,
+      "depth": 7.9
+    },
+    "probe_diameter": 0,
+    "buttons": {
+      "boot": [
+        -2.98,
+        -1.0266
+      ],
+      "reset": [
+        -2.98,
+        3.4766
+      ],
+      "boot_access": "open-case",
+      "reset_access": "open-case"
+    },
+    "antenna": {
+      "type": "onboard",
+      "center": [
+        6.21,
+        -16.9
+      ],
+      "width": 6.4,
+      "length": 4.8,
+      "wall_span": 13.0,
+      "chip_mm": [
+        3.2,
+        1.6
+      ],
+      "select_gpio": 38,
+      "onboard_level": 0
+    },
+    "source": "https://unexpectedmaker.com/shop/tinys3d",
+    "step": "https://github.com/UnexpectedMaker/um-series-d/blob/ca525367562438d4d5bdd4b074f2932ba6620b63/3d%20models/TinyS3D.step",
+    "basis": "Adafruit PID 6401. D-P1 STEP rotated with USB at +Y. PCB solid, port face, switches and ceramic antenna measured digitally. No headers or external coax. Component and antenna clearance rectangles include design allowances."
+  },
+  "esp32-s3-supermini": {
+    "title": "ESP32-S3 SuperMini",
+    "nominal_mm": [
+      22.5,
+      18
+    ],
+    "pcb": {
+      "length": 22.5,
+      "width": 18,
+      "thickness": 1.6,
+      "corner": 1.4
+    },
+    "keepout": {
+      "top": 3.5,
+      "bottom": 1.0,
+      "edge_land": 1.1
+    },
+    "usb": {
+      "x": 0,
+      "overhang": 1.2,
+      "z_above_top": 1.6,
+      "width": 9.0,
+      "height": 3.2,
+      "depth": 7.3
+    },
+    "probe_diameter": 1.8,
+    "buttons": {
+      "boot": [
+        -5.75,
+        9.0
+      ],
+      "reset": [
+        5.75,
+        9.0
+      ]
+    },
+    "antenna": {
+      "type": "onboard",
+      "center": [
+        0,
+        -9.65
+      ],
+      "width": 6.8,
+      "length": 3.6
+    },
+    "source": "https://www.haoyue-iot.com/case-supermini-en.html",
+    "basis": "Nominal 22.5 mm layout. Clone outlines, switch positions, port and antenna require measurement."
+  },
+  "qt-py-esp32s3": {
+    "title": "Adafruit QT Py ESP32-S3",
+    "nominal_mm": [
+      21.8,
+      17.9
+    ],
+    "pcb": {
+      "length": 20.701,
+      "width": 17.78,
+      "thickness": 1.57,
+      "corner": 2.54
+    },
+    "keepout": {
+      "top": 3.4,
+      "bottom": 1.1,
+      "edge_land": 1.1
+    },
+    "usb": {
+      "x": 0,
+      "overhang": 1.056,
+      "z_above_top": 1.6,
+      "width": 8.94,
+      "height": 3.2,
+      "depth": 7.9
+    },
+    "probe_diameter": 1.8,
+    "buttons": {
+      "boot": [
+        -2.794,
+        0.699
+      ],
+      "reset": [
+        -2.794,
+        -3.238
+      ]
+    },
+    "antenna": {
+      "type": "onboard",
+      "center": [
+        -4.064,
+        -9.017
+      ],
+      "width": 5.2,
+      "length": 3.2
+    },
+    "source": "https://github.com/adafruit/Adafruit_CAD_Parts/tree/main/5426%20QT%20Py%20ESP32-S3",
+    "basis": "Adafruit 5426 STEP and EAGLE. The nominal length includes the connector. Access switches by lifting the medallion."
+  },
+  "feather-esp32s3": {
+    "title": "Adafruit Feather ESP32-S3",
+    "nominal_mm": [
+      50.8,
+      22.9
+    ],
+    "pcb": {
+      "length": 50.8,
+      "width": 22.86,
+      "thickness": 1.6,
+      "corner": 2.54
+    },
+    "keepout": {
+      "top": 5.2,
+      "bottom": 1.1,
+      "edge_land": 1.1
+    },
+    "usb": {
+      "x": 0,
+      "overhang": 1.18,
+      "z_above_top": 1.6,
+      "width": 8.94,
+      "height": 3.2,
+      "depth": 7.9
+    },
+    "probe_diameter": 1.8,
+    "buttons": {
+      "boot": [
+        -6.223,
+        4.445
+      ],
+      "reset": [
+        -6.2865,
+        14.605
+      ]
+    },
+    "antenna": {
+      "type": "onboard",
+      "center": [
+        0,
+        -22.9
+      ],
+      "width": 16.4,
+      "length": 6.2
+    },
+    "source": "https://github.com/adafruit/Adafruit-Feather-ESP32-S3-PCB",
+    "basis": "Adafruit 8 MB no PSRAM EAGLE XY, USB edge rotated toward +Y. Z stack and port overhang estimated."
+  }
+}

@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "preset": "xiao-esp32s3",
+  "identity": {
+    "vendor": "Seeed Studio",
+    "model": "XIAO ESP32S3",
+    "sku": "113991114",
+    "revision": "datasheet 2026-11",
+    "module": "ESP32-S3R8",
+    "source": "https://files.seeedstudio.com/wiki/XIAO/Seeed_Studio_XIAO_ESP32-S3_Series_Datasheet-26.11.3.pdf#page=74"
+  },
+  "firmware": {
+    "flash_mb": 8,
+    "psram_mb": 8,
+    "psram_mode": "octal",
+    "led": {
+      "type": "gpio",
+      "gpio": 21,
+      "active_low": true
+    },
+    "usb_vid": "0x303A",
+    "usb_pid": "0x4008",
+    "uart0_exposed": true,
+    "rp_host": "pikm-esp32.tail035de9.ts.net"
+  },
+  "lock": {
+    "status": "selected",
+    "locked_on": "2026-12-23",
+    "locked_by": "Brenner, via the Hardware Selection thread",
+    "evidence": [
+      "https://files.seeedstudio.com/wiki/XIAO/Seeed_Studio_XIAO_ESP32-S3_Series_Datasheet-26.11.3.pdf#page=74",
+      "https://files.seeedstudio.com/wiki/SeeedStudio-XIAO-ESP32S3/res/seeed-studio-xiao-esp32s3-3d_model.zip",
+      "https://files.seeedstudio.com/wiki/XIAO_WiFi/antenna/FPC_Antenna_2.4GHz_1.16dbi_for_XIAO_ESP32S3/res/Datasheet_2.4GHz_FPC_Antenna_1.16dbi_for_XIAO_ESP32S3.pdf"
+    ]
+  },
+  "board_overrides": {},
+  "case": {
+    "layer": 0.2,
+    "floor": 1.4,
+    "seat_back": {
+      "depth": 4.0,
+      "thickness": 0.8,
+      "bridge_limit": 10.0
+    },
+    "wall": 1.65,
+    "roof": 2.1,
+    "lip_width": 1.2,
+    "lip_height": 1.8,
+    "clearance": 0.22,
+    "rib_preload": 0.04,
+    "min_standoff": 1.2,
+    "plan_fillet_ratio": 0.38,
+    "shoulder_radius": 3.0,
+    "top_bevel": 1.05,
+    "seam_inset": 0.4,
+    "medallion_ratio": 0.45,
+    "medallion_thickness": 1.4,
+    "engraving_width": 0.54,
+    "engraving_depth": 0.5,
+    "rf_skin": 0.8,
+    "plug": {
+      "width": 12.5,
+      "height": 7.0,
+      "gap": 0.25,
+      "radius": 1.2,
+      "approach": 15.0
+    },
+    "internal_fpc": {
+      "across_flats": 48.0,
+      "height": 12.0,
+      "recess": 0.7,
+      "shield_gap": 1.1,
+      "board_under_gap": 0.2,
+      "pocket_side_gap": 0.22,
+      "lip_side_relief": 0.38,
+      "diagonal_offsets": [
+        1.4,
+        0.85
+      ],
+      "snap": {
+        "width": 4.0,
+        "thickness": 0.9,
+        "engagement": 0.5,
+        "lift": 6.0,
+        "tip": 0.9
+      },
+      "seat_back": {
+        "depth": 2.8,
+        "thickness": 0.8,
+        "bridge_limit": 10.0,
+        "overlap": 0.15
+      },
+      "medallion_ratio": 0.425,
+      "medallion_thickness": 1.2,
+      "engraving_width": 0.5,
+      "engraving_depth": 0.4
+    }
+  }
+}

@@ -1,0 +1,116 @@
+{
+  "preset": "xiao-esp32s3",
+  "step": "https://files.seeedstudio.com/wiki/SeeedStudio-XIAO-ESP32S3/res/seeed-studio-xiao-esp32s3-3d_model.zip",
+  "step_sha256": "870ad45c7af5d92324cec4c6ae65fbf86e3b049d5a97ab9ffd9039ebd73455dd",
+  "conservative_hulls": [
+    36
+  ],
+  "stl_sha256": {
+    "01-base-tray-phosphor.stl": "37f2fa42d3aa423d29a4e6ac6cbf71c7105b9c0aca0481e3f00dc3583f299dc7",
+    "02-outer-shell-obsidian.stl": "53ac91e789d56b63c1c1bda60ba7e968222f63c5958964dfa6a69c036fa0da49",
+    "03-medallion-phosphor.stl": "1d68db7d3886c78de02968e9e2a192ba5b7958ba4906237c4be34711ded00dea"
+  },
+  "solids_checked": 37,
+  "tessellation_mm": 0.01,
+  "overlap_threshold_mm3": 1e-05,
+  "largest_overlap_mm3": 0,
+  "colliding_solids": 0,
+  "usb_plug": {
+    "insert": {
+      "envelope_mm": [
+        8.25,
+        2.4,
+        6.65
+      ],
+      "tray_gap_mm": 0.96138,
+      "lid_lift_gap_mm": 2.7678
+    },
+    "overmold": {
+      "envelope_mm": [
+        12.5,
+        7.0,
+        35
+      ],
+      "tray_gap_mm": 0.64,
+      "lid_lift_gap_mm": 0.35778
+    }
+  },
+  "lid": {
+    "seated_overlap_mm3": 0,
+    "lift_increment_mm": 0.2,
+    "snap_count": 3,
+    "required_deflection_mm": 0.5
+  },
+  "fpc_envelope_mm": [
+    37.6,
+    17.7,
+    1.8
+  ],
+  "step_usb_face_y_mm": 23.00448,
+  "step_usb_plug": {
+    "insert": {
+      "envelope_mm": [
+        8.25,
+        2.4,
+        6.65
+      ],
+      "tray_gap_mm": 0.95541,
+      "lid_lift_gap_mm": 2.7678
+    },
+    "overmold": {
+      "envelope_mm": [
+        12.5,
+        7.0,
+        35
+      ],
+      "tray_gap_mm": 0.34448,
+      "lid_lift_gap_mm": 0.35395
+    }
+  },
+  "usb_play_sweep": {
+    "guide_clearance_mm": 0.22,
+    "datasheet": {
+      "insert": {
+        "envelope_mm": [
+          8.69,
+          2.62,
+          7.09
+        ],
+        "tray_gap_mm": 0.79199,
+        "lid_lift_gap_mm": 2.5478
+      },
+      "overmold": {
+        "envelope_mm": [
+          12.94,
+          7.22,
+          35.44
+        ],
+        "tray_gap_mm": 0.42,
+        "lid_lift_gap_mm": 0.05524
+      }
+    },
+    "step": {
+      "insert": {
+        "envelope_mm": [
+          8.69,
+          2.62,
+          7.09
+        ],
+        "tray_gap_mm": 0.78678,
+        "lid_lift_gap_mm": 2.5478
+      },
+      "overmold": {
+        "envelope_mm": [
+          12.94,
+          7.22,
+          35.44
+        ],
+        "tray_gap_mm": 0.12448,
+        "lid_lift_gap_mm": 0.05142
+      }
+    }
+  },
+  "fpc_shield_plan_gap_mm": 0.99955,
+  "fpc_shield_distance_mm": 1.76114,
+  "fpc_board_distance_mm": 0.2
+}

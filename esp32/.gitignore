@@ -1,0 +1,14 @@
+/build*/
+/sdkconfig
+/sdkconfig.old
+/sdkconfig.local*
+/managed_components/
+/provisioning/
+*.bin
+*.pem
+*.elf
+*.log
+*.key
+*.token
+__pycache__/
+.ruff_cache/

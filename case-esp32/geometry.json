@@ -1,0 +1,288 @@
+{
+  "preset": "xiao-esp32s3",
+  "units": "mm",
+  "board": {
+    "title": "Seeed Studio XIAO ESP32S3",
+    "sku": "113991114",
+    "nominal_mm": [
+      21.0,
+      17.8,
+      5.0
+    ],
+    "pcb": {
+      "length": 21,
+      "width": 17.8,
+      "thickness": 1.25,
+      "corner": 1.905
+    },
+    "keepout": {
+      "top": 2.35,
+      "bottom": 0.8,
+      "edge_land": 1.1,
+      "button_height": 0.77,
+      "end_clearance": 3.5,
+      "front_stop_x": 5.6,
+      "rear_stop_x": 1.65,
+      "keeper_fraction": 0.2,
+      "shield_center": [
+        0,
+        -1.532
+      ],
+      "shield_mm": [
+        12.6,
+        10.6,
+        2.0
+      ]
+    },
+    "usb": {
+      "connector": "usb-c",
+      "role": "native-otg",
+      "second_port": "none",
+      "x": 0,
+      "overhang": 1.8,
+      "z_above_top": 1.605,
+      "width": 8.98,
+      "height": 3.21,
+      "depth": 7.3,
+      "opening_min": [
+        11,
+        8
+      ]
+    },
+    "probe_diameter": 0,
+    "buttons": {
+      "boot": [
+        5.832,
+        8.849
+      ],
+      "reset": [
+        -5.852,
+        8.849
+      ],
+      "boot_access": "open-case",
+      "reset_access": "open-case"
+    },
+    "antenna": {
+      "type": "external",
+      "center": [
+        -4.861,
+        -8.906
+      ],
+      "width": 3.4,
+      "length": 3.4,
+      "lead_z": 2.0,
+      "fpc_mm": [
+        37.4,
+        17.5
+      ],
+      "cable": 80,
+      "bend_clearance": 5,
+      "mount": "internal-tray",
+      "fpc_height": 1.8,
+      "fpc_tolerance": 0.2,
+      "cable_variants": [
+        65
+      ],
+      "diameter": 1.13,
+      "diameter_tolerance": 0.1,
+      "ufl_height": 1.25,
+      "feed_xy": [
+        -5.4,
+        0.9
+      ],
+      "feed_angle": -7,
+      "feed_z": 1.08,
+      "tail_straight": 4.0,
+      "loop_clearance": 3.4,
+      "drawing": "https://files.seeedstudio.com/wiki/XIAO_WiFi/antenna/FPC_Antenna_2.4GHz_1.16dbi_for_XIAO_ESP32S3/res/Datasheet_2.4GHz_FPC_Antenna_1.16dbi_for_XIAO_ESP32S3.pdf"
+    },
+    "source": "https://files.seeedstudio.com/wiki/XIAO/Seeed_Studio_XIAO_ESP32-S3_Series_Datasheet-26.11.3.pdf#page=78",
+    "step": "https://files.seeedstudio.com/wiki/SeeedStudio-XIAO-ESP32S3/res/seeed-studio-xiao-esp32s3-3d_model.zip",
+    "basis": "Headerless board. Seeed \u00a7\u00a77.2 and 7.5 govern the PCB, controls, USB and U.FL. PCB thickness, shield, and USB height from the v2 STEP. Feed offset and exit angle are estimates from the A-02 drawing. Check the supplied coax before installing."
+  },
+  "case": {
+    "layer": 0.2,
+    "floor": 1.4,
+    "seat_back": {
+      "depth": 2.8,
+      "thickness": 0.8,
+      "bridge_limit": 10.0,
+      "overlap": 0.15
+    },
+    "wall": 1.65,
+    "roof": 2.1,
+    "lip_width": 1.2,
+    "lip_height": 1.8,
+    "clearance": 0.22,
+    "rib_preload": 0.04,
+    "min_standoff": 1.2,
+    "plan_fillet_ratio": 0.38,
+    "shoulder_radius": 3.0,
+    "top_bevel": 1.05,
+    "seam_inset": 0.4,
+    "medallion_ratio": 0.425,
+    "medallion_thickness": 1.2,
+    "engraving_width": 0.5,
+    "engraving_depth": 0.4,
+    "rf_skin": 0.8,
+    "plug": {
+      "width": 12.5,
+      "height": 7.0,
+      "gap": 0.25,
+      "radius": 1.2,
+      "approach": 15.0
+    },
+    "internal_fpc": {
+      "across_flats": 48.0,
+      "height": 12.0,
+      "recess": 0.7,
+      "shield_gap": 1.1,
+      "board_under_gap": 0.2,
+      "pocket_side_gap": 0.22,
+      "lip_side_relief": 0.38,
+      "diagonal_offsets": [
+        1.4,
+        0.85
+      ],
+      "snap": {
+        "width": 4.0,
+        "thickness": 0.9,
+        "engagement": 0.5,
+        "lift": 6.0,
+        "tip": 0.9
+      },
+      "seat_back": {
+        "depth": 2.8,
+        "thickness": 0.8,
+        "bridge_limit": 10.0,
+        "overlap": 0.15
+      },
+      "medallion_ratio": 0.425,
+      "medallion_thickness": 1.2,
+      "engraving_width": 0.5,
+      "engraving_depth": 0.4
+    }
+  },
+  "dimensions": {
+    "apothem": 24.0,
+    "pcb_y": 11.0,
+    "corner": 9.12,
+    "inner": 22.35,
+    "height": 12.0,
+    "pcb_bottom": 2.8,
+    "pcb_top": 4.05,
+    "usb_z": 5.655,
+    "usb_face_y": 23.3,
+    "recess": 0.7,
+    "aperture_half": 7.04,
+    "aperture_top": 9.622802,
+    "coin": 10.2,
+    "throat": 8.36,
+    "seat_start": 0.74,
+    "keeper_y": 4.2,
+    "rail_span": 14.0,
+    "front_stop_x": 5.6,
+    "rear_stop_x": 1.65,
+    "guide_z": 4.2,
+    "stop_z": 3.9,
+    "keeper_z": 4.27,
+    "facet_offsets": [
+      0,
+      1.4,
+      0.85,
+      0,
+      0.85,
+      1.4,
+      0,
+      1.4,
+      0.85,
+      0,
+      0.85,
+      1.4
+    ]
+  },
+  "button_access": {
+    "boot": "open-case",
+    "reset": "open-case"
+  },
+  "antenna_bay": {
+    "mount": "tray, adhesive down",
+    "center": [
+      0,
+      -5.682
+    ],
+    "bed_mm": [
+      38.04,
+      18.14
+    ],
+    "floor_z": 0.8,
+    "fpc_top_z": 2.6,
+    "shield_gap": 1.1,
+    "pcb_tail_overlap": 2.568,
+    "feed": [
+      -5.4,
+      -4.782,
+      1.88
+    ],
+    "ufl": [
+      -4.861,
+      2.094,
+      6.05
+    ],
+    "loop_y": -17.832,
+    "guide_x": -6.861
+  },
+  "bridge_radii": [
+    9.91,
+    8.732312,
+    7.712404,
+    6.829138,
+    6.064207,
+    5.401757,
+    4.828059
+  ],
+  "parts": [
+    {
+      "name": "01-base-tray-phosphor",
+      "material": "Phosphor",
+      "parent": null,
+      "assembly_z": 0,
+      "print_face": "bottom",
+      "max_triangles": 20000,
+      "print_origin_z": 0.0,
+      "size_mm": [
+        47.2,
+        47.2,
+        8.3
+      ]
+    },
+    {
+      "name": "02-outer-shell-obsidian",
+      "material": "Obsidian",
+      "parent": "01-base-tray-phosphor",
+      "assembly_z": "floor",
+      "print_face": "top",
+      "max_triangles": 30000,
+      "print_origin_z": 12.0,
+      "size_mm": [
+        48.0,
+        47.91586,
+        10.6
+      ]
+    },
+    {
+      "name": "03-medallion-phosphor",
+      "material": "Phosphor",
+      "parent": "02-outer-shell-obsidian",
+      "assembly_z": "height - medallion_thickness",
+      "print_face": "bottom",
+      "max_triangles": 8000,
+      "print_origin_z": 10.8,
+      "size_mm": [
+        20.4,
+        20.4,
+        1.2
+      ]
+    }
+  ]
+}

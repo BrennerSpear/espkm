@@ -1,0 +1,15 @@
+.DS_Store
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+case-esp32/build/
+STATE.md
+WORK_LOG.md
+*.pem
+*.key
+*.token
+*.bin
+*.elf
+*.log

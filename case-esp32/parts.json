@@ -1,0 +1,73 @@
+{
+  "units": "mm",
+  "axes": "X across the PCB, +Y toward the USB plug, Z up from the underside of the assembled tray",
+  "reference": {
+    "preset": "xiao-esp32s3",
+    "across_flats": 48.0,
+    "height": 12.0,
+    "pcb_bottom": 2.8,
+    "pcb_top": 4.05,
+    "port_center_z": 5.655,
+    "pi_across_flats": 88.0,
+    "pi_height": 17.0,
+    "pcb_center_y": 11.0,
+    "rf_skin": 0.8,
+    "fpc_bay_mm": [
+      38.04,
+      18.14
+    ],
+    "coax_lengths_mm": [
+      80,
+      65
+    ],
+    "bend_radius_min": 5.0
+  },
+  "materials": {
+    "Obsidian": "1A1B1E",
+    "Phosphor": "7C9A76"
+  },
+  "parts": [
+    {
+      "name": "01-base-tray-phosphor",
+      "material": "Phosphor",
+      "parent": null,
+      "assembly_z": 0,
+      "print_face": "bottom",
+      "reference_bbox": [
+        47.2,
+        47.2,
+        8.3
+      ],
+      "max_triangles": 20000,
+      "joint": "Solid base with 0.8 mm antenna bed, XIAO rails, and three sprung detents. Install the antenna on the base before the board."
+    },
+    {
+      "name": "02-outer-shell-obsidian",
+      "material": "Obsidian",
+      "parent": "01-base-tray-phosphor",
+      "assembly_z": "floor",
+      "print_face": "top",
+      "reference_bbox": [
+        48,
+        47.91586,
+        10.6
+      ],
+      "max_triangles": 30000,
+      "joint": "One opening for USB-C. Hidden snap pockets, PCB keepers and two rear stops. Lift straight off with the antenna and board on the tray."
+    },
+    {
+      "name": "03-medallion-phosphor",
+      "material": "Phosphor",
+      "parent": "02-outer-shell-obsidian",
+      "assembly_z": "height - medallion_thickness",
+      "print_face": "bottom",
+      "reference_bbox": [
+        20.4,
+        20.4,
+        1.2
+      ],
+      "max_triangles": 8000,
+      "joint": "Centered Dodeca inlay, 45 degree seat with 0.22 mm clearance and four diagonal crush ribs."
+    }
+  ]
+}
