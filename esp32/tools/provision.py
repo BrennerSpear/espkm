@@ -63,7 +63,7 @@ def make_factory(
     cert: bytes,
     key: bytes,
     hmac_key: bytes,
-    bootstrap: str,
+    bootstrap: str | None,
     agent: str,
     generation: int,
     router: str | None = None,
@@ -72,19 +72,27 @@ def make_factory(
     psk: bytes | None = None,
 ) -> bytes:
     check_identity(host, cert, key)
-    if len(hmac_key) != 32 or not 0 < generation < 2**32:
-        raise ValueError("Need a 32-byte HMAC_UP key and a positive u32 generation")
+    if len(hmac_key) != 32 or not 0 <= generation < 2**32:
+        raise ValueError("Need a 32-byte HMAC_UP key and a u32 generation")
+    if (generation == 0) != (bootstrap is None):
+        raise ValueError("Only disabled bootstrap (generation zero) requires an absent token")
+    tokens = (agent,) if bootstrap is None else (agent, bootstrap)
     if agent == bootstrap or any(
-        not re.fullmatch(r"[A-Za-z0-9_-]{43,128}", token) for token in (agent, bootstrap)
+        not re.fullmatch(r"[A-Za-z0-9_-]{43,128}", token) for token in tokens
     ):
         raise ValueError("Use separate random base64url tokens of at least 32 bytes each")
     if bool(router) == bool(ml_key):
         raise ValueError("Choose exactly one private transport")
+    boot_hash = (
+        secrets.token_hex(32)
+        if bootstrap is None
+        else hashlib.sha256(bootstrap.encode()).hexdigest()
+    )
     values = [
         ("format", "u32", 1),
         ("host", "string", host),
         ("boot_gen", "u32", generation),
-        ("boot_hash", "hex2bin", hashlib.sha256(bootstrap.encode()).hexdigest()),
+        ("boot_hash", "hex2bin", boot_hash),
         ("agent_hash", "hex2bin", hashlib.sha256(agent.encode()).hexdigest()),
         ("tls_cert", "hex2bin", cert.hex()),
         ("tls_key", "hex2bin", key.hex()),
@@ -156,8 +164,12 @@ def main() -> None:
         "--output", type=Path, required=True, help="new private directory outside the repository"
     )
     parser.add_argument("--host", required=True)
-    parser.add_argument(
-        "--generation", required=True, type=int, help="increase only to issue another enrollment"
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--generation", type=int, help="increase only to issue another enrollment")
+    mode.add_argument(
+        "--disable-bootstrap",
+        action="store_true",
+        help="disable enrollment and omit bootstrap.token",
     )
     parser.add_argument("--cert", type=Path, required=True, help="leaf first PEM chain")
     parser.add_argument("--key", type=Path, required=True, help="matching unencrypted PEM file")
@@ -174,14 +186,20 @@ def main() -> None:
     transport.add_argument("--router", help="fixed private source IPv4 of Tailscale subnet router")
     transport.add_argument("--microlink-key-file", type=Path)
     args = parser.parse_args()
+    if args.disable_bootstrap and args.bootstrap_file:
+        parser.error("--disable-bootstrap cannot be combined with --bootstrap-file")
+    if args.generation == 0:
+        parser.error("Use --disable-bootstrap to disable enrollment")
     if args.output.resolve().is_relative_to(Path(__file__).resolve().parents[2]):
         parser.error("Choose a private directory outside the repository")
     os.umask(0o077)
-    bootstrap = (
-        args.bootstrap_file.read_text().strip()
-        if args.bootstrap_file
-        else secrets.token_urlsafe(32)
-    )
+    bootstrap = None
+    if not args.disable_bootstrap:
+        bootstrap = (
+            args.bootstrap_file.read_text().strip()
+            if args.bootstrap_file
+            else secrets.token_urlsafe(32)
+        )
     agent = args.agent_file.read_text().strip() if args.agent_file else secrets.token_urlsafe(32)
     image = make_factory(
         host=args.host,
@@ -190,17 +208,23 @@ def main() -> None:
         hmac_key=args.hmac_key.read_bytes(),
         bootstrap=bootstrap,
         agent=agent,
-        generation=args.generation,
+        generation=0 if args.disable_bootstrap else args.generation,
         router=args.router,
         ml_key=args.microlink_key_file.read_text().strip() if args.microlink_key_file else None,
         ssid=args.ssid_file.read_bytes().rstrip(b"\r\n"),
         psk=args.wifi_password_file.read_bytes().rstrip(b"\r\n"),
     )
     args.output.mkdir(mode=0o700)
-    (args.output / "bootstrap.token").write_text(bootstrap + "\n")
+    if bootstrap is not None:
+        (args.output / "bootstrap.token").write_text(bootstrap + "\n")
     (args.output / "agent.token").write_text(agent + "\n")
     (args.output / "factory.bin").write_bytes(image)
-    print("Created encrypted factory.bin and two private token files. No device was contacted.")
+    outputs = (
+        "agent.token (bootstrap disabled)"
+        if bootstrap is None
+        else "agent.token and bootstrap.token"
+    )
+    print(f"Created encrypted factory.bin and {outputs}. No device was contacted.")
 
 
 if __name__ == "__main__":

@@ -88,7 +88,7 @@ esp_err_t vault_init(nvs_handle_t factory, const char *rp_id)
     esp_err_t err = provision_blob(factory, "boot_hash", bootstrap_hash, sizeof(bootstrap_hash));
     if (err == ESP_OK) err = nvs_get_u32(factory, "boot_gen", &generation);
     if (err == ESP_OK) err = nvs_open("pikm", NVS_READWRITE, &handle);
-    if (err != ESP_OK || !generation) return err != ESP_OK ? err : ESP_ERR_INVALID_ARG;
+    if (err != ESP_OK) return err;
     size_t n = sizeof(vault);
     uint8_t hash[32];
     if (!pk_sha256(rp_id, strlen(rp_id), hash)) return ESP_FAIL;
@@ -103,7 +103,7 @@ esp_err_t vault_init(nvs_handle_t factory, const char *rp_id)
     if (err != ESP_OK) return err;
     if (n != sizeof(vault) || vault.magic != VAULT_MAGIC || vault.count > PK_MAX_CREDENTIALS ||
         memcmp(vault.rp_hash, hash, 32) || memcmp(vault.prf_salt, PK_PRF_SALT, sizeof(PK_PRF_SALT)) ||
-        generation < vault.spent_generation) return ESP_ERR_INVALID_STATE;
+        (generation && generation < vault.spent_generation)) return ESP_ERR_INVALID_STATE;
     for (unsigned i = 0; i < vault.count; i++) {
         const pk_entry *entry = &vault.entries[i];
         if (!entry->passkey.id_len || entry->passkey.id_len > PK_MAX_ID ||
@@ -119,7 +119,9 @@ unsigned vault_count(void) { return healthy ? vault.count : 0; }
 
 bool vault_pending(void)
 {
-    return healthy && generation > vault.spent_generation && vault.count < PK_MAX_CREDENTIALS;
+    // Generation zero disables enrollment even if mutable NVS is erased.
+    return healthy && generation > 0 && generation > vault.spent_generation &&
+           vault.count < PK_MAX_CREDENTIALS;
 }
 
 bool vault_authorized(const char *token)

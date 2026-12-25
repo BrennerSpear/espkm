@@ -6,6 +6,8 @@ no Accessibility or Screen Recording permissions). The unlock guard uses this
 self-report to reduce accidental typing. Reports can lag or be inaccurate.
 """
 
+from __future__ import annotations
+
 import json
 import os
 import plistlib
@@ -13,6 +15,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -21,25 +24,32 @@ HEARTBEAT_SECONDS = 15.0
 TIMEOUT_SECONDS = 5.0
 
 
+class NoRedirects(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code, "Redirect refused", headers, fp)
+
+
+OPENER = urllib.request.build_opener(NoRedirects())
+
+
 def mac_lock_state() -> str:
     out = subprocess.check_output(["ioreg", "-n", "Root", "-d1", "-a"], timeout=3.0)
     users = plistlib.loads(out).get("IOConsoleUsers", [])
-    on_console = any(u.get("kCGSSessionOnConsoleKey") is True for u in users)
-    screen_locked = any(u.get("CGSSessionScreenIsLocked") is True for u in users)
-    return "locked" if (not on_console or screen_locked) else "unlocked"
+    active = [u for u in users if u.get("kCGSSessionOnConsoleKey") is True]
+    if not active or any(u.get("CGSSessionScreenIsLocked") is True for u in active):
+        return "locked"
+    return "unlocked"
 
 
 def post_state(url: str, token: str, state: str) -> None:
     req = urllib.request.Request(
         f"{url.rstrip('/')}/state",
         data=json.dumps({"state": state}).encode("ascii"),
-        headers={
-            "Authorization": f"Bearer {token}",
-            "Content-Type": "application/json",
-        },
+        headers={"Content-Type": "application/json"},
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=TIMEOUT_SECONDS):
+    req.add_unredirected_header("Authorization", f"Bearer {token}")
+    with OPENER.open(req, timeout=TIMEOUT_SECONDS):
         pass
 
 
@@ -48,8 +58,22 @@ def main() -> None:
     token_path = Path(
         os.environ.get("PIKM_AGENT_TOKEN_FILE", "~/.config/pikm/agent-token")
     ).expanduser()
-    if not url:
-        print("Set PIKM_AGENT_URL (e.g. https://pi.tailnet.ts.net:8443).", file=sys.stderr)
+    try:
+        parsed = urllib.parse.urlparse(url)
+        valid = (
+            parsed.scheme == "https"
+            and parsed.hostname
+            and parsed.port != 0
+            and parsed.username is None
+            and not any(c.isspace() for c in url)
+        )
+    except ValueError:
+        valid = False
+    if not valid:
+        print(
+            "Set PIKM_AGENT_URL to an HTTPS URL (e.g. https://pi.tailnet.ts.net:8443).",
+            file=sys.stderr,
+        )
         sys.exit(2)
 
     last_state: str | None = None

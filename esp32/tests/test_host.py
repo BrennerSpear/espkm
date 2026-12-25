@@ -37,6 +37,7 @@ class Passkey(c.Structure):
         ("id_len", c.c_uint16),
         ("id", U8 * 1023),
         ("cose", U8 * 77),
+        ("be_state", U8),
     ]
 
 
@@ -258,6 +259,21 @@ class WebAuthnTests(unittest.TestCase):
         self.assertFalse(self.valid(auth, digest, sig + b"\0"))
         self.assertFalse(self.valid(auth, digest, sig[:-1]))
         self.assertFalse(self.valid(auth, digest, bytes(len(sig))))
+
+    def test_backup_eligibility_pinned_in_legacy_padding(self):
+        self.assertEqual(c.sizeof(Passkey), 1108)
+        self.assertEqual(Passkey.be_state.offset, 1106)
+        for registration, expected in ((0x45, 1), (0x4D, 2), (0x5D, 2)):
+            self.assertTrue(self.accept(self.attestation(flags=registration)))
+            self.assertEqual(self.pk.be_state, expected)
+            for flags in (0x05, 0x0D, 0x1D):
+                self.assertEqual(
+                    self.valid(*self.assertion(flags=flags)), (flags & 8) == (registration & 8)
+                )
+        self.pk.be_state = 0
+        for flags in (0x05, 0x0D, 0x1D):
+            self.assertTrue(self.valid(*self.assertion(flags=flags)))
+        self.assertFalse(self.valid(*self.assertion(flags=0x15)))
 
     def test_counter(self):
         self.pk.count = 9

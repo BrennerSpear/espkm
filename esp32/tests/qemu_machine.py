@@ -144,7 +144,7 @@ class Machine:
             cert=self.cert,
             key=self.key,
             hmac_key=self.hmac,
-            bootstrap=self.bootstrap,
+            bootstrap=self.bootstrap if self.generation else None,
             agent=self.agent,
             generation=self.generation,
             router=router,

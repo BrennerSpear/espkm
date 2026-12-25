@@ -37,6 +37,8 @@ class ProvisionTests(unittest.TestCase):
             {"host": "PiKM.test"},
             {"key": certificate()[1]},
             {"generation": 0},
+            {"generation": -1},
+            {"bootstrap": None},
             {"generation": 1 << 32},
             {"agent": self.args["bootstrap"]},
             {"bootstrap": "weak"},
@@ -63,19 +65,15 @@ class ProvisionTests(unittest.TestCase):
         for secret in (auth.encode(), self.args["psk"], self.args["hmac_key"], self.args["key"]):
             self.assertNotIn(secret, image)
 
-    def test_cli_permissions_encryption_and_safe_renewal(self):
-        with tempfile.TemporaryDirectory(prefix="pikm-check-provision-") as td:
-            root = Path(td)
-            for name in ("cert", "key", "hmac_key", "ssid", "psk"):
-                (root / name).write_bytes(self.args[name])
-            out = root / "before"
-            cmd = [
+    def cli(self, root, output, *options, check=True):
+        for name in ("cert", "key", "hmac_key", "ssid", "psk"):
+            (root / name).write_bytes(self.args[name])
+        return subprocess.run(
+            [
                 sys.executable,
                 str(ROOT / "tools/provision.py"),
                 "--host",
                 RP,
-                "--generation",
-                "1",
                 "--cert",
                 "cert",
                 "--key",
@@ -88,15 +86,43 @@ class ProvisionTests(unittest.TestCase):
                 "ssid",
                 "--wifi-password-file",
                 "psk",
-            ]
+                "--output",
+                str(output),
+                *options,
+            ],
+            cwd=root,
+            check=check,
+            capture_output=True,
+        )
+
+    def test_disable_bootstrap(self):
+        with tempfile.TemporaryDirectory(prefix="pikm-disabled-") as td:
+            root = Path(td)
+            (root / "agent").write_text(self.args["agent"])
+            (root / "old").write_text(self.args["bootstrap"])
+            cmd = ("--disable-bootstrap", "--agent-file", "agent")
+            out = root / "disabled"
+            for conflict in (("--generation", "1"), ("--bootstrap-file", "old")):
+                proc = self.cli(root, out, *cmd, *conflict, check=False)
+                self.assertEqual(proc.returncode, 2)
+                self.assertFalse(out.exists())
+            proc = self.cli(root, out, *cmd)
+            self.assertIn(b"bootstrap disabled", proc.stdout)
+            self.assertEqual({p.name for p in out.iterdir()}, {"agent.token", "factory.bin"})
+            self.assertEqual((out / "agent.token").read_text().strip(), self.args["agent"])
+            image = (out / "factory.bin").read_bytes()
+            self.assertEqual(len(image), FACTORY_SIZE)
+            # Identical inputs still get a fresh discarded boot_hash.
+            self.cli(root, root / "again", *cmd)
+            self.assertNotEqual(image, (root / "again/factory.bin").read_bytes())
+
+    def test_cli_permissions_encryption_and_safe_renewal(self):
+        with tempfile.TemporaryDirectory(prefix="pikm-check-provision-") as td:
+            root = Path(td)
+            out = root / "before"
 
             def run(path, *options, check=True):
-                return subprocess.run(
-                    [*cmd, "--output", str(path), *options],
-                    cwd=root,
-                    check=check,
-                    capture_output=True,
-                )
+                return self.cli(root, path, "--generation", "1", *options, check=check)
 
             proc = run(out)
             self.assertEqual(stat.S_IMODE(out.stat().st_mode), 0o700)

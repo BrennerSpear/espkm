@@ -56,16 +56,16 @@ static esp_err_t click(httpd_req_t *req, const cJSON *body)
 
 static esp_err_t dispatch(httpd_req_t *req)
 {
-    if (has_header(req, "Origin")) return http_error(req, 403, "browser origins are not allowed");
+    if (has_header(req, "Origin")) return http_reject(req, 403, "browser origins are not allowed");
     if (req->method == HTTP_GET && !strcmp(req->uri, "/health")) {
         return json_response(req, "200 OK", pointer_ready() ? "{\"hid_ready\":true}" : "{\"hid_ready\":false}");
     }
     bool is_click = !strcmp(req->uri, "/click");
     if (req->method != HTTP_POST || (!is_click && strcmp(req->uri, "/state")))
-        return http_error(req, 404, "not found");
-    if (!authenticated(req)) return http_error(req, 401, "unauthorized");
+        return http_reject(req, 404, "not found");
+    if (!authenticated(req)) return http_reject(req, 401, "unauthorized");
     cJSON *body = json_body(req, 512);
-    if (!body) return http_invalid(req);
+    if (!body) return http_reject(req, 422, "invalid request body");
     esp_err_t result = is_click ? click(req, body) : report_state(req, body);
     json_wipe(body);
     return result;

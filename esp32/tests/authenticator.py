@@ -41,7 +41,8 @@ def dec(value: str) -> bytes:
 
 
 class Phone:
-    def __init__(self, credential_size: int = 32):
+    def __init__(self, credential_size: int = 32, *, backup_eligible=False):
+        self.flags = 0x0D if backup_eligible else 0x05
         self.id = secrets.token_bytes(credential_size)
         self.key = ec.generate_private_key(ec.SECP256R1())
         self.seed = secrets.token_bytes(32)
@@ -92,7 +93,9 @@ class Phone:
     def header(flags, count, rp=RP):
         return hashlib.sha256(rp.encode()).digest() + struct.pack(">BI", flags, count)
 
-    def create(self, challenge, *, flags=0x45, count=0, rp=RP, origin=ORIGIN, cose=None, extra=b""):
+    def create(self, challenge, *, flags=None, count=0, rp=RP, origin=ORIGIN, cose=None, extra=b""):
+        if flags is None:
+            flags = self.flags | 0x40
         auth = self.header(flags, count, rp) + bytes(16) + struct.pack(">H", len(self.id)) + self.id
         auth += cbor2.dumps(self.cose if cose is None else cose) + extra
         att = cbor2.dumps({"fmt": "none", "attStmt": {}, "authData": auth})
@@ -106,7 +109,7 @@ class Phone:
         self,
         challenge,
         *,
-        flags=5,
+        flags=None,
         count=0,
         rp=RP,
         origin=ORIGIN,
@@ -116,7 +119,7 @@ class Phone:
         client=None,
     ):
         client = self.client(challenge, kind, origin, cross) if client is None else client
-        auth = self.header(flags, count, rp) + extra
+        auth = self.header(self.flags if flags is None else flags, count, rp) + extra
         sig = self.key.sign(auth + hashlib.sha256(client).digest(), ec.ECDSA(hashes.SHA256()))
         return self.envelope(
             client, authenticatorData=enc(auth), signature=enc(sig), userHandle=None

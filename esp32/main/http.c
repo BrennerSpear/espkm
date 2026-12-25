@@ -6,11 +6,13 @@
 
 #include "board_config.h"
 #include "esp_https_server.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "lwip/sockets.h"
 #include "mbedtls/platform_util.h"
 #include "network.h"
 #if CONFIG_PIKM_HID_MOCK
 #include "esp_heap_caps.h"
-#include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #endif
 
@@ -31,6 +33,8 @@ static esp_err_t serve(httpd_req_t *req)
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
     httpd_resp_set_hdr(req, "X-Frame-Options", "DENY");
     httpd_resp_set_hdr(req, "Referrer-Policy", "no-referrer");
+    if (req->method == HTTP_GET && req->content_len)
+        return http_reject(req, 422, "invalid request body");
     esp_err_t (*dispatch)(httpd_req_t *) = req->user_ctx;
     return dispatch(req);
 }
@@ -87,6 +91,15 @@ esp_err_t http_error(httpd_req_t *req, int code, const char *detail)
     char json[160];
     snprintf(json, sizeof(json), "{\"detail\":\"%s\"}", detail);
     return json_response(req, status, json);
+}
+
+esp_err_t http_reject(httpd_req_t *req, int code, const char *detail)
+{
+    if (!req->content_len) return http_error(req, code, detail);
+    httpd_resp_set_hdr(req, "Connection", "close");
+    http_error(req, code, detail);
+    // IDF skips httpd_req_delete() and its remaining_len drain on handler failure.
+    return ESP_FAIL;
 }
 
 esp_err_t http_ok(httpd_req_t *req)
@@ -160,20 +173,42 @@ cJSON *json_parse(const char *buf, size_t length)
     return obj;
 }
 
+static void stop_body_read(void *arg)
+{
+    // Interrupt a blocking TLS read, leaving the write side open for the 422.
+    shutdown((int)(intptr_t)arg, SHUT_RD);
+}
+
 cJSON *json_body(httpd_req_t *req, size_t limit)
 {
     size_t n = req->content_len;
     if (!n || n > limit) return NULL;
     char *raw = malloc(n + 1);
     if (!raw) return NULL;
+    // A socket timeout is per recv(), including reads within a single TLS record.
+    const int64_t budget_us = 5000000;
+    const int64_t deadline = esp_timer_get_time() + budget_us;
+    const esp_timer_create_args_t args = {
+        .callback = stop_body_read, .arg = (void *)(intptr_t)httpd_req_to_sockfd(req),
+        .name = "body_read",
+    };
+    esp_timer_handle_t timer;
+    if (esp_timer_create(&args, &timer) != ESP_OK) {
+        free(raw);
+        return NULL;
+    }
+    bool started = esp_timer_start_once(timer, budget_us) == ESP_OK;
     size_t used = 0;
-    while (used < n) {
+    while (started && used < n && esp_timer_get_time() < deadline) {
         int r = httpd_req_recv(req, raw + used, n - used);
         if (r <= 0) break;
         used += r;
     }
+    // Join the callback before the server can reuse this socket descriptor.
+    esp_timer_stop_blocking(timer, portMAX_DELAY);
+    esp_timer_delete(timer);
     raw[n] = 0;
-    cJSON *obj = used == n ? json_parse(raw, n) : NULL;
+    cJSON *obj = used == n && esp_timer_get_time() < deadline ? json_parse(raw, n) : NULL;
     mbedtls_platform_zeroize(raw, n + 1);
     free(raw);
     return obj;

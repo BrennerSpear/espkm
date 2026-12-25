@@ -341,7 +341,7 @@ def p2_sizes(profile, build, csv_path, size_json, flash_mb):
 
 # ---- P2 isolation
 
-FORBIDDEN = re.compile(r"^(vault_|webauthn_|passkey_|keyboard_|kbd_|human_|nvs_|esp_partition_|esp_flash_|spi_flash_|esp_efuse_|tud_hid|tinyusb_)")
+FORBIDDEN = re.compile(r"^(pk_(?!token_matches$)|vault_|webauthn_|passkey_|keyboard_|kbd_|human_|nvs_|esp_partition_|esp_flash_|spi_flash_|esp_efuse_|tud_hid|tinyusb_)")
 
 
 def undefined_by_object(nm_text):
@@ -356,8 +356,11 @@ def undefined_by_object(nm_text):
 
 
 def p2_isolation(profile, nm_file):
-    planted = undefined_by_object("agent.c.obj:\n         U vault_decrypt\n         U memcpy\n")
-    emit("P2-ISO-02", [s for s in planted["agent.c.obj"] if FORBIDDEN.match(s)] == ["vault_decrypt"], "matcher self-test with a planted symbol")
+    blocked = ["vault_decrypt", "pk_open", "pk_verify", "pk_token_matches_extra"]
+    symbols = blocked + ["memcpy", "pk_token_matches"]
+    planted = undefined_by_object("agent.c.obj:\n" + "".join(f"         U {s}\n" for s in symbols))
+    emit("P2-ISO-02", [s for s in planted["agent.c.obj"] if FORBIDDEN.match(s)] == blocked,
+         "reject vault and pk_ imports except exact pk_token_matches")
     try:
         objects = undefined_by_object(Path(nm_file).read_text())
     except OSError:

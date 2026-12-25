@@ -112,6 +112,45 @@ def frames(vm, device):
     return result
 
 
+def body_limits(vm):
+    with vm:
+        for agent, path, limit, probe in (
+            (False, "/api/assert/options", 12288, "/api/status"),
+            (True, "/state", 512, "/health"),
+        ):
+            headers = {"Authorization": f"Bearer {vm.agent}"} if agent else {"Origin": ORIGIN}
+            for length, auth, status in (
+                (limit + 1, headers, 422),
+                (limit, {}, 401 if agent else 403),
+                (limit, headers, 422),
+            ):
+                with closing(Client(vm, agent, timeout=8)) as client:
+                    conn = client.http
+                    # IDF dispatches POST when the first body byte arrives.
+                    conn.request(
+                        "POST", path, body=b"{", headers=auth | {"Content-Length": str(length)}
+                    )
+                    start = time.monotonic()
+                    slow = length == limit and bool(auth)
+                    if slow:
+                        # Keep the per-read timeout alive past half the total budget.
+                        time.sleep(3)
+                        conn.send(b" ")
+                    # Retain our socket until the peer closes it, even on Connection: close.
+                    with http.client.HTTPResponse(conn.sock) as response:
+                        response.begin()
+                        assert response.status == status, (path, response.status)
+                        assert response.getheader("Connection") == "close"
+                        response.read()
+                    assert conn.sock.recv(1) == b""
+                    elapsed = time.monotonic() - start
+                    assert (4 <= elapsed < 7 if slow else elapsed < 3), (path, elapsed)
+                with closing(Client(vm, agent)) as fresh:
+                    assert fresh.request(probe)["hid_ready"]
+        assert not vm.frames
+    print("PASS both listeners close unread bodies, enforce total deadline and accept next request")
+
+
 def enrollment(vm: Machine, phone: Phone):
     vm.guard(phone, PASSWORD)
     with vm, closing(Client(vm)) as web, closing(Client(vm, True)) as agent:
@@ -331,6 +370,7 @@ def unlock_and_click(vm, phone, old, stress=False):
         for changes in (
             {"flags": 1},
             {"flags": 4},
+            {"flags": 0x05},  # Valid signature, but BE changed since registration.
             {"flags": 0x15},
             {"flags": 0x45},
             {"cross": True},
@@ -338,7 +378,7 @@ def unlock_and_click(vm, phone, old, stress=False):
             {"rp": "other.test"},
             {"kind": "webauthn.create"},
             {"extra": b"\x00"},
-            {"flags": 0x85, "extra": b"\xff"},
+            {"flags": 0x8D, "extra": b"\xff"},
         ):
             bad = phone.get(challenge, **changes)
             web.request("/api/unlock", key | {"credential": bad}, 401)
@@ -348,9 +388,14 @@ def unlock_and_click(vm, phone, old, stress=False):
         forged["response"]["signature"] = enc(sig)
         web.request("/api/unlock", key | {"credential": forged}, 401)
         if stress:
+            # Reconnect after the rejected agent requests. Keep the 45-second
+            # lock-state guard fresh while QEMU verifies 200 signatures.
+            assert agent.request("/state", {"state": "locked"}, auth=bearer) == OK
             web.request("/api/status")
             before = web.metric["free"]
-            for _ in range(200):
+            for i in range(200):
+                if i and i % 40 == 0:
+                    assert agent.request("/state", {"state": "locked"}, auth=bearer) == OK
                 web.request("/api/unlock", key | {"credential": forged}, 401)
             web.request("/api/status")
             after = web.metric["free"]
@@ -527,6 +572,26 @@ def rotation(vm, first, previous_runtime, stress=False):
     )
 
 
+def disable_bootstrap(vm, phone):
+    vm.generation = 0
+    vm.provision()
+    with vm, closing(Client(vm)) as web:
+        status = web.request("/api/status")
+        assert status["passkey_count"] == 2 and not status["has_bootstrap_token"]
+        signed = phone.get(web.options("lock")["challenge"])
+        assert web.request("/api/lock", {"credential": signed}) == OK
+        web.request("/api/enroll/options", {"bootstrap_token": vm.bootstrap}, 401)
+    # Erase just the disposable VM's runtime partition, preserving provision.
+    with vm.flash.open("r+b") as flash:
+        flash.seek(RUNTIME_OFFSET)
+        flash.write(b"\xff" * RUNTIME_SIZE)
+    with vm, closing(Client(vm)) as web:
+        status = web.request("/api/status")
+        assert status["passkey_count"] == 0 and not status["has_bootstrap_token"]
+        web.request("/api/enroll/options", {"bootstrap_token": vm.bootstrap}, 401)
+    print("PASS generation zero preserves enrolled keys and stays disabled after runtime NVS erase")
+
+
 def restricted_network(vm):
     vm.provision(router="10.0.2.3")
     with vm:
@@ -572,13 +637,15 @@ def main():
         parser.error("Python assertions must be enabled")
     with tempfile.TemporaryDirectory(prefix="pikm-e2e-") as tmp:
         vm = Machine(Path(tmp), args.build.resolve())
-        phone = Phone()
+        phone = Phone(backup_eligible=True)
         try:
+            body_limits(vm)
             old, runtime = enrollment(vm, phone)
             unlock_guard(vm, phone)
             unlock_and_click(vm, phone, old, args.stress)
             app_and_warm_reset(vm, phone)
             rotation(vm, phone, runtime, args.stress)
+            disable_bootstrap(vm, phone)
             restricted_network(vm)
             unprotected_key(vm)
         except Exception:

@@ -171,6 +171,7 @@ bool pk_register(pk_passkey *out, const char *rp_id, const uint8_t *raw_id, size
         !take(&auth, PK_COSE_SIZE, &cose) || !finish(&auth, flags) ||
         !pk_public_key_valid(cose.p)) return false;
     out->sign_count = count;
+    out->be_state = (flags & 0x08) ? 2 : 1;
     out->id_len = id_len;
     memcpy(out->id, id.p, id_len);
     memcpy(out->cose, cose.p, PK_COSE_SIZE);
@@ -186,6 +187,7 @@ bool pk_verify(const pk_passkey *stored, const char *rp_id, const uint8_t *auth,
     uint32_t count;
     if (auth_len > PK_MAX_AUTH || signature_len < 8 || signature_len > 72 ||
         !header(&c, rp_id, false, &flags, &count) || !finish(&c, flags) ||
+        (stored->be_state && stored->be_state != ((flags & 0x08) ? 2 : 1)) ||
         (stored->sign_count && count <= stored->sign_count)) return false;
     mbedtls_sha256_context sha;
     mbedtls_sha256_init(&sha);

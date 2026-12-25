@@ -279,21 +279,21 @@ static esp_err_t post(httpd_req_t *req, cJSON *body)
 
 static esp_err_t dispatch(httpd_req_t *req)
 {
-    if (has_header(req, "Authorization")) return http_error(req, 403, "authorization not allowed");
+    if (has_header(req, "Authorization")) return http_reject(req, 403, "authorization not allowed");
     if (req->method == HTTP_GET && !strcmp(req->uri, "/")) {
         httpd_resp_set_type(req, "text/html; charset=utf-8");
         if (httpd_resp_set_hdr(req, "Content-Security-Policy", policy) != ESP_OK)
             return ESP_FAIL;
         return httpd_resp_sendstr(req, ui_start);
     }
-    if (!vault_healthy()) return unavailable(req);
+    if (!vault_healthy()) return http_reject(req, 503, "service unavailable");
     if (req->method == HTTP_GET && !strcmp(req->uri, "/api/status")) return status(req);
-    if (req->method != HTTP_POST) return http_error(req, 404, "not found");
+    if (req->method != HTTP_POST) return http_reject(req, 404, "not found");
     char from[sizeof(origin)];
     if (!read_header(req, "Origin", from, sizeof(from)) || strcmp(from, origin))
-        return http_error(req, 403, "invalid origin");
+        return http_reject(req, 403, "invalid origin");
     cJSON *body = json_body(req, 12288);
-    if (!body) return http_invalid(req);
+    if (!body) return http_reject(req, 422, "invalid request body");
     esp_err_t result = post(req, body);
     json_wipe(body);
     return result;
