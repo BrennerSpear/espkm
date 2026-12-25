@@ -120,17 +120,35 @@ esp_err_t hid_start(void)
 #endif
 }
 
-bool keyboard_unlock(const uint8_t *text, size_t length)
+keyboard_result keyboard_unlock_state(bool allow_unknown)
+{
+    const char *state = mac_state_get();
+    if (!strcmp(state, "unlocked")) return KEYBOARD_BLOCKED_UNLOCKED;
+    if (strcmp(state, "locked") && !allow_unknown) return KEYBOARD_BLOCKED_UNKNOWN;
+    return KEYBOARD_OK;
+}
+
+keyboard_result keyboard_unlock(const uint8_t *text, size_t length, bool allow_unknown)
 {
     // Block new clicks before waiting for a previous double-click to finish.
     // Keep the mutex for the entire action, even for a 1024-byte password.
     atomic_store(&inhibited, true);
     xSemaphoreTake(gate, portMAX_DELAY);
+    keyboard_result result = keyboard_unlock_state(allow_unknown);
+    if (result != KEYBOARD_OK) goto done;
     wait_ms(150);
-    bool ok = pk_wake(&io) && pk_type(&io, text, length, true);
+    result = keyboard_unlock_state(allow_unknown);
+    if (result != KEYBOARD_OK) goto done;
+    if (!pk_wake(&io)) {
+        result = KEYBOARD_ERROR;
+        goto done;
+    }
+    result = keyboard_unlock_state(allow_unknown);
+    if (result == KEYBOARD_OK && !pk_type(&io, text, length, true)) result = KEYBOARD_ERROR;
+done:
     xSemaphoreGive(gate);
     atomic_store(&inhibited, false);
-    return ok;
+    return result;
 }
 
 bool keyboard_lock(void)

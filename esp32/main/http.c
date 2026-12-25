@@ -76,6 +76,7 @@ esp_err_t http_error(httpd_req_t *req, int code, const char *detail)
     case 401: status = "401 Unauthorized"; break;
     case 403: status = "403 Forbidden"; break;
     case 404: status = "404 Not Found"; break;
+    case 409: status = "409 Conflict"; break;
     case 422: status = "422 Unprocessable Entity"; break;
     case 423: status = "423 Locked"; break;
     case 429: status = "429 Too Many Requests"; break;
@@ -83,7 +84,7 @@ esp_err_t http_error(httpd_req_t *req, int code, const char *detail)
     default: status = "500 Internal Server Error"; break;
     }
     // Only fixed messages, never fragments of the request or underlying errors.
-    char json[128];
+    char json[160];
     snprintf(json, sizeof(json), "{\"detail\":\"%s\"}", detail);
     return json_response(req, status, json);
 }

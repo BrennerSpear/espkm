@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 import cbor2
-from authenticator import INFO, ORIGIN, RP, Phone, dec, enc, pi_hid
+from authenticator import INFO, ORIGIN, PIKM_ROOT, RP, Phone, dec, enc, pi_hid
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -366,7 +366,7 @@ class ReportTests(unittest.TestCase):
         self.delays.clear()
 
     def test_both_usb_descriptors(self):
-        script = (ROOT.parent / "scripts/usb-gadget.sh").read_text()
+        script = (PIKM_ROOT / "scripts/usb-gadget.sh").read_text()
         expected = re.findall(r"<<'HEX'\n(.*?)\nHEX", script, re.DOTALL)
         self.assertEqual(len(expected), 2)
         for name, hex_text in zip(("keyboard", "pointer"), expected, strict=True):

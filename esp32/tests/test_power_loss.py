@@ -54,7 +54,7 @@ def recovery(vm, phone):
             assert frames(vm, "keyboard") == pi_hid("lock")[0]
         else:
             assert web.enroll_options()["excludeCredentials"] == []
-            assert web.options()["allowCredentials"] == []
+            assert web.options("lock")["allowCredentials"] == []
             assert not vm.frames
         return state[0]
 

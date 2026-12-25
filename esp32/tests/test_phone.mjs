@@ -24,11 +24,15 @@ async function flow(mode) {
   const requests = [];
   const ceremonies = [];
   let configured = false;
+  let poll;
+  let mac_state = "unknown";
+  let hid_ready = true;
+  const refresh = async () => { poll(); await new Promise(setImmediate); };
   const field = (name) => fields.get(name);
   for (const [, name] of page.matchAll(/ id="([^"]+)"/g)) {
     fields.set(name, {
       value: "",
-      classList: { toggle() {}, add() {}, remove() {} },
+      classList: { toggle(name, on) { this[name] = on; }, add() {}, remove() {} },
       addEventListener(event, fn) { this[event] = fn; },
     });
   }
@@ -55,7 +59,7 @@ async function flow(mode) {
     requests.push({ path, body });
     let data = { ok: true };
     if (path === "/api/status") {
-      data = { configured, has_bootstrap_token: !configured, hid_ready: true, mac_state: "unknown" };
+      data = { configured, has_bootstrap_token: !configured, hid_ready, mac_state };
     } else if (path === "/api/enroll/options") {
       data = { options: {
         challenge: b64(randomBytes(40)), user: { id: b64(Buffer.from("pikm")) }, rp: { id: rp },
@@ -86,7 +90,7 @@ async function flow(mode) {
       create: async ({ publicKey }) => credential(true, publicKey),
       get: async ({ publicKey }) => credential(false, publicKey),
     } },
-    setTimeout() {}, setInterval() {},
+    setTimeout() {}, setInterval(fn) { poll = fn; },
   });
   await new Promise(setImmediate);
   field("bootstrapToken").value = boot;
@@ -136,13 +140,45 @@ async function flow(mode) {
   decrypt.setAuthTag(ct.subarray(-16));
   const opened = Buffer.concat([decrypt.update(ct.subarray(0, -16)), decrypt.final()]);
   assert.equal(opened.toString(), password);
-  await field("unlockBtn").click();
-  assert.equal(requests.at(-1).path, "/api/unlock", field("msg").textContent);
-  assert.equal(requests.at(-1).body.key_b64, b64(derived));
-  assert.equal(requests.at(-1).body.credential.response.userHandle, b64(Buffer.from("pikm")));
-  await field("lockBtn").click();
-  assert.equal(requests.at(-1).path, "/api/lock", field("msg").textContent);
-  assert.deepEqual(Object.keys(requests.at(-1).body), ["credential"]);
+  const unlock = field("unlockBtn"), lock = field("lockBtn"), checkbox = field("allowUnknown");
+  assert.ok(unlock.disabled && !lock.disabled && !checkbox.disabled);
+  assert.equal(field("overrideWell").classList.hidden, false);
+  const before = requests.length;
+  await unlock.click();
+  assert.equal(requests.length, before);
+  checkbox.checked = true;
+  checkbox.change();
+  assert.ok(!unlock.disabled);
+  mac_state = "unlocked";
+  await refresh();
+  assert.ok(unlock.disabled && !lock.disabled && !checkbox.checked);
+  assert.equal(unlock.textContent, "Mac is Already Unlocked");
+  assert.ok(field("overrideWell").classList.hidden);
+  mac_state = "unknown";
+  hid_ready = false;
+  await refresh();
+  assert.ok(unlock.disabled && lock.disabled && checkbox.disabled);
+  hid_ready = true;
+  await refresh();
+  checkbox.checked = true;
+  checkbox.change();
+  await unlock.click();
+  assert.ok(!checkbox.checked && unlock.disabled);
+  mac_state = "locked";
+  await refresh();
+  assert.ok(!unlock.disabled && unlock.classList.primary && field("overrideWell").classList.hidden);
+  await unlock.click();
+  const actions = requests.filter(r => ["/api/assert/options", "/api/unlock"].includes(r.path));
+  assert.deepEqual(actions.map(r => r.body.allow_unknown), [true, true, undefined, undefined]);
+  for (const { body } of actions.filter(r => r.path === "/api/unlock")) {
+    assert.equal(body.key_b64, b64(derived));
+    assert.equal(body.credential.response.userHandle, b64(Buffer.from("pikm")));
+  }
+  mac_state = "unlocked";
+  await refresh();
+  await lock.click();
+  const lockRequest = requests.findLast(r => r.path === "/api/lock");
+  assert.deepEqual(Object.keys(lockRequest.body), ["credential"]);
   assert.equal(ceremonies.at(-1).request.extensions, undefined);
   for (const { request } of ceremonies.slice(0, -1)) {
     assert.equal(Buffer.from(request.extensions.prf.eval.first).toString(), "pikm-vault-v1");

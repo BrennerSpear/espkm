@@ -198,7 +198,24 @@ static const pk_entry *assertion(const cJSON *credential, const char *action, ce
     return e;
 }
 
-static esp_err_t act(httpd_req_t *req, const cJSON *body, bool unlock)
+static bool parse_allow_unknown(const cJSON *body, bool *allow_unknown)
+{
+    const cJSON *value = cJSON_GetObjectItemCaseSensitive(body, "allow_unknown");
+    if (value && !cJSON_IsBool(value)) return false;
+    *allow_unknown = cJSON_IsTrue(value);
+    return true;
+}
+
+static esp_err_t unlock_error(httpd_req_t *req, keyboard_result result)
+{
+    if (result == KEYBOARD_BLOCKED_UNLOCKED)
+        return http_error(req, 409, "Mac is already unlocked - refusing to type password.");
+    if (result == KEYBOARD_BLOCKED_UNKNOWN)
+        return http_error(req, 409, "Mac lock state is unknown - confirm FileVault/login-screen override to unlock.");
+    return http_error(req, 503, "USB HID device error");
+}
+
+static esp_err_t act(httpd_req_t *req, const cJSON *body, bool unlock, bool allow_unknown)
 {
     const cJSON *credential = cJSON_GetObjectItemCaseSensitive(body, "credential");
     char *encoded = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(body, "key_b64"));
@@ -210,7 +227,6 @@ static esp_err_t act(httpd_req_t *req, const cJSON *body, bool unlock)
     free(c);
     if (!e) return rejected(req);
 
-    bool ok;
     if (unlock) {
         uint8_t key[32], text[PK_MAX_PASSWORD];
         size_t n;
@@ -218,13 +234,24 @@ static esp_err_t act(httpd_req_t *req, const cJSON *body, bool unlock)
                       pk_open(key, e->passkey.id, e->passkey.id_len, &e->secret, text);
         mbedtls_platform_zeroize(encoded, strlen(encoded));
         mbedtls_platform_zeroize(key, sizeof(key));
-        ok = opened && keyboard_unlock(text, e->secret.size - 16);
+        keyboard_result result = opened ? keyboard_unlock(text, e->secret.size - 16, allow_unknown)
+                                        : KEYBOARD_ERROR;
         mbedtls_platform_zeroize(text, sizeof(text));
         if (!opened) return http_error(req, 400, "vault key rejected");
-    } else {
-        ok = keyboard_lock();
+        if (result != KEYBOARD_OK) return unlock_error(req, result);
+        return http_ok(req);
     }
+    bool ok = keyboard_lock();
     return ok ? http_ok(req) : http_error(req, 503, "USB HID device error");
+}
+
+// Gate both challenge issuance and assertion consumption with the same HID policy.
+static esp_err_t require_unlock_state(httpd_req_t *req, bool allow_unknown, const cJSON *body)
+{
+    keyboard_result state = keyboard_unlock_state(allow_unknown);
+    if (state != KEYBOARD_OK) return unlock_error(req, state);
+    if (!strcmp(req->uri, "/api/unlock")) return act(req, body, true, allow_unknown);
+    return options(req, "unlock");
 }
 
 static esp_err_t post(httpd_req_t *req, cJSON *body)
@@ -240,12 +267,14 @@ static esp_err_t post(httpd_req_t *req, cJSON *body)
         const char *action = str_field(body, "action");
         if (!action || strlen(action) > 32) return http_invalid(req);
         if (strcmp(action, "unlock") && strcmp(action, "lock")) return http_error(req, 400, "unsupported action");
-        return options(req, action);
-    }
-    if (!strcmp(req->uri, "/api/unlock/options")) return options(req, "unlock");
-    if (!strcmp(req->uri, "/api/unlock")) return act(req, body, true);
-    if (!strcmp(req->uri, "/api/lock")) return act(req, body, false);
-    return http_error(req, 404, "not found");
+        if (!strcmp(action, "lock")) return options(req, action);
+    } else if (!strcmp(req->uri, "/api/lock")) return act(req, body, false, false);
+    else if (strcmp(req->uri, "/api/unlock/options") && strcmp(req->uri, "/api/unlock"))
+        return http_error(req, 404, "not found");
+
+    bool allow_unknown;
+    if (!parse_allow_unknown(body, &allow_unknown)) return http_invalid(req);
+    return require_unlock_state(req, allow_unknown, body);
 }
 
 static esp_err_t dispatch(httpd_req_t *req)

@@ -185,6 +185,7 @@ def enrollment(vm: Machine, phone: Phone):
         print(
             "PASS PRF/HKDF/AES-GCM enrollment, bad registrations rejected, bootstrap consumed once"
         )
+        assert agent.request("/state", {"state": "locked"}, auth=f"Bearer {vm.agent}") == OK
         old = web.options()["challenge"]
         web.close()
         agent.close()
@@ -217,11 +218,59 @@ def enrollment(vm: Machine, phone: Phone):
     return old, runtime
 
 
+def unlock_guard(vm, phone):
+    with vm, closing(Client(vm)) as web, closing(Client(vm, True)) as agent:
+        override = {"allow_unknown": True}
+        challenge = web.request("/api/unlock/options", override)["options"]["challenge"]
+        payload = {"credential": phone.get(challenge), "key_b64": enc(phone.vault_key)}
+        routes = [
+            ("/api/assert/options", {"action": "unlock"}),
+            ("/api/unlock/options", {}),
+            ("/api/unlock", payload),
+        ]
+        for path, body in routes:
+            for invalid in (1, "true", None):
+                web.request(path, body | {"allow_unknown": invalid}, 422)
+            for extra in ({}, {"allow_unknown": False}):
+                assert web.request(path, body | extra, 409)["detail"] == (
+                    "Mac lock state is unknown - confirm FileVault/login-screen override to unlock."
+                )
+        assert not vm.frames
+        assert web.request("/api/unlock", payload | override) == OK
+        expected = pi_hid("wake")[0] + pi_hid("type_text", PASSWORD.decode())[0]
+        assert frames(vm, "keyboard") == expected
+        opts = web.request("/api/assert/options", {"action": "unlock"} | override)
+        payload["credential"] = phone.get(opts["options"]["challenge"])
+        # Report unlocked during wake. Only the wake reports may have been sent.
+        vm.wake.clear()
+        bearer = f"Bearer {vm.agent}"
+        assert agent.request("/health") == {"hid_ready": True}
+        with concurrent.futures.ThreadPoolExecutor(1) as pool:
+            future = pool.submit(web.request, "/api/unlock", payload | override, 409)
+            assert vm.wake.wait(5)
+            assert agent.request("/state", {"state": "unlocked"}, auth=bearer) == OK
+            assert "already unlocked" in future.result()["detail"]
+        expected += pi_hid("wake")[0]
+        assert frames(vm, "keyboard") == expected
+        for path, body in routes:
+            for extra in ({}, override):
+                assert web.request(path, body | extra, 409)["detail"] == (
+                    "Mac is already unlocked - refusing to type password."
+                )
+        assert frames(vm, "keyboard") == expected
+        lock = phone.get(web.options("lock")["challenge"])
+        assert web.request("/api/lock", {"credential": lock}) == OK
+        assert frames(vm, "keyboard") == expected + pi_hid("lock")[0]
+        assert agent.request("/click", CLICK, auth=bearer) == OK
+        print("PASS unknown override, strict booleans, wake race, unlocked guard and lock")
+
+
 def unlock_and_click(vm, phone, old, stress=False):
     bearer = f"Bearer {vm.agent}"
     with vm, closing(Client(vm)) as web, closing(Client(vm, True)) as agent:
         status = web.request("/api/status")
         assert status["passkey_count"] == 1 and not status["has_bootstrap_token"]
+        assert agent.request("/state", {"state": "locked"}, auth=bearer) == OK
         opts = web.options()
         assert opts["allowCredentials"] == [{"type": "public-key", "id": enc(phone.id)}]
         web.request("/api/enroll/options", {"bootstrap_token": vm.bootstrap}, 401)
@@ -400,6 +449,8 @@ def app_and_warm_reset(vm, phone):
 
 
 def long_unlock(vm, web, phone, text):
+    with closing(Client(vm, True)) as reporter:
+        assert reporter.request("/state", {"state": "locked"}, auth=f"Bearer {vm.agent}") == OK
     signed = phone.get(web.options()["challenge"], count=8)
     payload = {"credential": signed, "key_b64": enc(phone.vault_key)}
     bearer = f"Bearer {vm.agent}"
@@ -458,7 +509,7 @@ def rotation(vm, first, previous_runtime, stress=False):
             "encrypted_secret": second.seal(text),
         }
         assert web.request("/api/enroll", body) == OK
-        assert len(web.options()["allowCredentials"]) == 2
+        assert len(web.options("lock")["allowCredentials"]) == 2
         signed = second.get(web.options("lock")["challenge"], count=6)
         assert web.request("/api/lock", {"credential": signed}) == OK
     with vm, closing(Client(vm, timeout=40)) as web:
@@ -524,6 +575,7 @@ def main():
         phone = Phone()
         try:
             old, runtime = enrollment(vm, phone)
+            unlock_guard(vm, phone)
             unlock_and_click(vm, phone, old, args.stress)
             app_and_warm_reset(vm, phone)
             rotation(vm, phone, runtime, args.stress)

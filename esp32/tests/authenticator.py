@@ -6,6 +6,7 @@ import base64
 import hashlib
 import hmac
 import json
+import os
 import secrets
 import struct
 import sys
@@ -21,7 +22,9 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 sys.dont_write_bytecode = True
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
+# The independent Pi HID oracle lives in the sibling PiKM checkout.
+PIKM_ROOT = Path(os.environ.get("PIKM_ROOT", Path(__file__).resolve().parents[3] / "pikm"))
+sys.path.insert(0, str(PIKM_ROOT / "src"))
 from pikm import hid
 
 RP = "pikm.test"
